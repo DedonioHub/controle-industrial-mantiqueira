@@ -308,6 +308,8 @@ function Production() {
         setMessage(`Produção salva com sucesso! Registro nº ${result.id}.`)
         await loadHistory(productionDate)
         setHistoryDate(productionDate)
+        const updatedStock = await window.mantiqueira.stock.list()
+        setRawMaterials(updatedStock)
       } else {
         setMessage('Não foi possível salvar a produção.')
       }
