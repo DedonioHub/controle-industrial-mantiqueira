@@ -23,6 +23,7 @@ interface ProductionRecordInput {
   endTime?: string
   totalMinutes?: number
   stoppageMinutes?: number
+  stoppageNotes?: string
   millingTonsPerHour?: number
   periods: ProductionPeriodRecord[]
 }
@@ -124,6 +125,7 @@ interface Window {
 
     stock: {
       list: () => Promise<StockMaterial[]>
+      createMaterial: (material: { name: string; costPerKg: number; minimumStockKg: number }) => Promise<{ success: boolean; id: string }>
 
       move: (movement: StockMovementInput) => Promise<{
         success: boolean
