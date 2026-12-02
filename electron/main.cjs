@@ -36,7 +36,7 @@ function registerDatabaseHandlers() {
     return materials
   })
 
-  ipcMain.handle('stock:update-material', (_event, material) => {
+  ipcMain.handle('stock:create-material', (_event, material) => {\n    const name = String(material?.name || '').trim()\n    const cost = Number(material?.costPerKg ?? 0)\n    const minimum = Number(material?.minimumStockKg ?? 0)\n    if (!name) throw new Error('Informe o nome da matéria-prima.')\n    if (!Number.isFinite(cost) || cost < 0 || !Number.isFinite(minimum) || minimum < 0) throw new Error('Custo e estoque mínimo devem ser valores válidos.')\n    const id = `material-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`\n    const db = getDatabase()\n    db.run('INSERT INTO raw_materials (id, name, cost_per_kg, stock_kg, minimum_stock_kg) VALUES (?, ?, ?, 0, ?)', [id, name, cost, minimum])\n    saveDatabase()\n    return { success: true, id }\n  })\n\n  ipcMain.handle('stock:update-material', (_event, material) => {
     if (!material?.id || !String(material.name || '').trim()) {
       throw new Error('Informe o nome da matéria-prima.')
     }
