@@ -81,6 +81,7 @@ function Production() {
   const [startTime, setStartTime] = useState('07:30')
   const [endTime, setEndTime] = useState('20:00')
   const [stoppageMinutes, setStoppageMinutes] = useState('0')
+  const [stoppageNotes, setStoppageNotes] = useState('')
   const [notes, setNotes] = useState('')
 
   const [periods, setPeriods] = useState<Period[]>([
@@ -298,6 +299,7 @@ function Production() {
         endTime,
         totalMinutes,
         stoppageMinutes: stoppedMinutes,
+        stoppageNotes,
         millingTonsPerHour,
         periods: periodRecords,
       })
@@ -392,13 +394,13 @@ function Production() {
           </label>
 
           <label className="field">
-            <span>Paradas (minutos)</span>
+            <span>Tempo parado (horas)</span>
             <input
               type="number"
               min="0"
-              step="1"
-              value={stoppageMinutes}
-              onChange={(event) => setStoppageMinutes(event.target.value)}
+              step="0.25"
+              value={(Number(stoppageMinutes || 0) / 60).toString()}
+              onChange={(event) => setStoppageMinutes(String(Math.round(Math.max(0, Number(event.target.value) || 0) * 60)))}
             />
           </label>
         </div>
@@ -410,6 +412,16 @@ function Production() {
             <span>Fórmula: <strong>{formatNumber(formulaWeight)} kg</strong></span>
           </div>
         )}
+
+        <label className="field production-notes">
+          <span>Observações das paradas</span>
+          <textarea
+            value={stoppageNotes}
+            onChange={(event) => setStoppageNotes(event.target.value)}
+            placeholder="Ex.: manutenção, falta de matéria-prima, ajuste da extrusora..."
+            rows={2}
+          />
+        </label>
 
         <label className="field production-notes">
           <span>Observações do turno</span>
@@ -702,6 +714,8 @@ function Production() {
                   <th>Toneladas</th>
                   <th>Horário</th>
                   <th>Períodos</th>
+                  <th>Parada</th>
+                  <th>Observação da parada</th>
                 </tr>
               </thead>
               <tbody>
@@ -714,6 +728,8 @@ function Production() {
                       {record.start_time || '--:--'} às {record.end_time || '--:--'}
                     </td>
                     <td>{record.periods?.length || 0}</td>
+                    <td>{formatNumber(Number(record.stoppage_minutes || 0) / 60)} h</td>
+                    <td>{record.stoppage_notes || '—'}</td>
                   </tr>
                 ))}
               </tbody>
