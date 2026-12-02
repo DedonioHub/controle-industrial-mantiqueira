@@ -36,7 +36,20 @@ function registerDatabaseHandlers() {
     return materials
   })
 
-  ipcMain.handle('stock:create-material', (_event, material) => {\n    const name = String(material?.name || '').trim()\n    const cost = Number(material?.costPerKg ?? 0)\n    const minimum = Number(material?.minimumStockKg ?? 0)\n    if (!name) throw new Error('Informe o nome da matéria-prima.')\n    if (!Number.isFinite(cost) || cost < 0 || !Number.isFinite(minimum) || minimum < 0) throw new Error('Custo e estoque mínimo devem ser valores válidos.')\n    const id = `material-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`\n    const db = getDatabase()\n    db.run('INSERT INTO raw_materials (id, name, cost_per_kg, stock_kg, minimum_stock_kg) VALUES (?, ?, ?, 0, ?)', [id, name, cost, minimum])\n    saveDatabase()\n    return { success: true, id }\n  })\n\n  ipcMain.handle('stock:update-material', (_event, material) => {
+  ipcMain.handle('stock:create-material', (_event, material) => {
+    const name = String(material?.name || '').trim()
+    const cost = Number(material?.costPerKg ?? 0)
+    const minimum = Number(material?.minimumStockKg ?? 0)
+    if (!name) throw new Error('Informe o nome da matéria-prima.')
+    if (!Number.isFinite(cost) || cost < 0 || !Number.isFinite(minimum) || minimum < 0) throw new Error('Custo e estoque mínimo devem ser valores válidos.')
+    const id = `material-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    const db = getDatabase()
+    db.run('INSERT INTO raw_materials (id, name, cost_per_kg, stock_kg, minimum_stock_kg) VALUES (?, ?, ?, 0, ?)', [id, name, cost, minimum])
+    saveDatabase()
+    return { success: true, id }
+  })
+
+  ipcMain.handle('stock:update-material', (_event, material) => {
     if (!material?.id || !String(material.name || '').trim()) {
       throw new Error('Informe o nome da matéria-prima.')
     }
@@ -195,8 +208,8 @@ function registerDatabaseHandlers() {
         (product_id, bags, total_kg, ingredient_cost,
          estimated_revenue, production_date, notes,
          start_time, end_time, total_minutes,
-         stoppage_minutes, milling_tons_per_hour)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         stoppage_minutes, stoppage_notes, milling_tons_per_hour)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           record.productId,
           record.bags,
@@ -209,12 +222,40 @@ function registerDatabaseHandlers() {
           record.endTime || null,
           record.totalMinutes || 0,
           record.stoppageMinutes || 0,
+          record.stoppageNotes || '',
           record.millingTonsPerHour || 0,
         ],
       )
 
       const result = db.exec('SELECT last_insert_rowid() AS id')
       const productionId = result[0].values[0][0]
+
+      const formula = db.prepare(`SELECT fi.material_id, fi.quantity_kg, rm.stock_kg, rm.cost_per_kg, rm.name
+        FROM formula_ingredients fi JOIN raw_materials rm ON rm.id = fi.material_id
+        WHERE fi.product_id = ?`)
+      const ingredients = []
+      let formulaWeight = 0
+      try {
+        formula.bind([record.productId])
+        while (formula.step()) {
+          const item = formula.getAsObject()
+          formulaWeight += Number(item.quantity_kg || 0)
+          ingredients.push(item)
+        }
+      } finally { formula.free() }
+      if (!ingredients.length || formulaWeight <= 0) throw new Error('O produto não possui fórmula válida para baixar o estoque.')
+      const totalKg = Number(record.totalKg || 0)
+      const consumption = ingredients.map((item) => ({
+        ...item,
+        quantity: Number(item.quantity_kg) / formulaWeight * totalKg,
+      }))
+      const shortage = consumption.find((item) => item.quantity > Number(item.stock_kg || 0) + 1e-8)
+      if (shortage) throw new Error(`Estoque insuficiente de ${shortage.name}: necessário ${shortage.quantity.toFixed(2)} kg; disponível ${Number(shortage.stock_kg || 0).toFixed(2)} kg.`)
+      for (const item of consumption) {
+        db.run('UPDATE raw_materials SET stock_kg = stock_kg - ? WHERE id = ?', [item.quantity, item.material_id])
+        db.run(`INSERT INTO stock_movements (material_id, movement_type, quantity_kg, unit_cost, movement_date, description)
+          VALUES (?, 'saida', ?, ?, ?, ?)`, [item.material_id, item.quantity, Number(item.cost_per_kg || 0), record.productionDate, `Consumo automático da produção #${productionId}`])
+      }
 
       for (const period of periods) {
         db.run(
