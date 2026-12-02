@@ -142,6 +142,7 @@ function updateOldTables() {
     'stoppage_minutes',
     'INTEGER NOT NULL DEFAULT 0',
   )
+  addColumnIfMissing('production_records', 'stoppage_notes', 'TEXT')
   addColumnIfMissing(
     'production_records',
     'milling_tons_per_hour',
