@@ -24,6 +24,10 @@ function Stock() {
   )
   const [description, setDescription] = useState('')
   const [saving, setSaving] = useState(false)
+  const [showNewMaterial, setShowNewMaterial] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newCost, setNewCost] = useState('0')
+  const [newMinimum, setNewMinimum] = useState('0')
 
   async function loadMaterials() {
     try {
@@ -74,6 +78,24 @@ function Stock() {
   function cancelEditing() {
     setEditingId(null)
     setDraft(null)
+  }
+
+  async function createMaterial() {
+    if (saving) return
+    try {
+      setSaving(true)
+      setError('')
+      setSuccess('')
+      await window.mantiqueira.stock.createMaterial({ name: newName, costPerKg: Number(newCost), minimumStockKg: Number(newMinimum) })
+      await loadMaterials()
+      setNewName('')
+      setNewCost('0')
+      setNewMinimum('0')
+      setShowNewMaterial(false)
+      setSuccess('Matéria-prima cadastrada. Registre uma entrada para informar o saldo inicial.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao cadastrar matéria-prima.')
+    } finally { setSaving(false) }
   }
 
   async function saveEditing() {
@@ -203,6 +225,17 @@ function Stock() {
           </div>
           <Boxes size={22} />
         </div>
+
+        <div className="section-heading">
+          <div><span className="eyebrow">NOVO INSUMO</span><h2>Adicionar matéria-prima</h2></div>
+          <button className="add-period-button" type="button" onClick={() => setShowNewMaterial(!showNewMaterial)}><Boxes size={16}/>{showNewMaterial ? 'Cancelar' : 'Cadastrar matéria-prima'}</button>
+        </div>
+        {showNewMaterial && <div className="form-grid stock-new-material">
+          <label className="field"><span>Nome</span><input value={newName} onChange={(event) => setNewName(event.target.value)} placeholder="Ex.: Farinha de vísceras" /></label>
+          <label className="field"><span>Custo por kg (R$)</span><input type="number" min="0" step="0.01" value={newCost} onChange={(event) => setNewCost(event.target.value)} /></label>
+          <label className="field"><span>Estoque mínimo (kg)</span><input type="number" min="0" step="0.01" value={newMinimum} onChange={(event) => setNewMinimum(event.target.value)} /></label>
+          <button className="stock-submit-button" type="button" disabled={saving || !newName.trim() || Number(newCost)<0 || Number(newMinimum)<0} onClick={createMaterial}>{saving ? 'Salvando...' : 'Salvar matéria-prima'}</button>
+        </div>}
 
         <label className="stock-search">
           <Search size={17} />
