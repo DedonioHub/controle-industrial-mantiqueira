@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, ChartNoAxesCombined, Clock, Factory, Package, Search, TrendingUp, RefreshCw, Gauge } from 'lucide-react'
-import { formatNumber } from './utils/calculations'
+import { formatCurrency, formatNumber } from './utils/calculations'
 
 interface ProductionRecord {
   id: number
@@ -11,6 +11,8 @@ interface ProductionRecord {
   total_kg: number
   total_minutes: number
   stoppage_minutes: number
+  estimated_revenue?: number
+  ingredient_cost?: number
   periods?: Array<{ duration_minutes: number; frequency_hz: number }>
 }
 
@@ -20,7 +22,7 @@ function Reports() {
   const [loadError, setLoadError] = useState('')
   const [search, setSearch] = useState('')
   const [productFilter, setProductFilter] = useState('all')
-  const [periodFilter, setPeriodFilter] = useState('all')
+  const [periodFilter, setPeriodFilter] = useState('week')
   const [refreshing, setRefreshing] = useState(false)
 
   async function loadRecords(showRefresh = false) {
@@ -45,11 +47,15 @@ function Reports() {
     const name = (record.product_name || record.product_id).toLowerCase()
     const matchesSearch = name.includes(search.toLowerCase())
     const matchesProduct = productFilter === 'all' || record.product_id === productFilter
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const monday = new Date(today)
+    monday.setDate(today.getDate() - ((today.getDay() + 6) % 7))
+    const monthStart = new Date(today.getFullYear(), today.getMonth(), 1)
     const recordDate = new Date(`${record.production_date}T12:00:00`)
-    const daysAgo = Math.floor((Date.now() - recordDate.getTime()) / 86400000)
     const matchesPeriod = periodFilter === 'all' ||
-      (periodFilter === '7' && daysAgo >= 0 && daysAgo <= 7) ||
-      (periodFilter === '30' && daysAgo >= 0 && daysAgo <= 30)
+      (periodFilter === 'week' && recordDate >= monday && recordDate <= today) ||
+      (periodFilter === 'month' && recordDate >= monthStart && recordDate <= today)
     return matchesSearch && matchesProduct && matchesPeriod
   }), [records, search, productFilter, periodFilter])
 
@@ -57,6 +63,9 @@ function Reports() {
   const totalTons = filteredRecords.reduce((sum, item) => sum + Number(item.total_kg || 0), 0) / 1000
   const totalHours = filteredRecords.reduce((sum, item) => sum + Number(item.total_minutes || 0), 0) / 60
   const totalStoppages = filteredRecords.reduce((sum, item) => sum + Number(item.stoppage_minutes || 0), 0) / 60
+  const totalRevenue = filteredRecords.reduce((sum, item) => sum + Number(item.estimated_revenue || 0), 0)
+  const totalIngredientCost = filteredRecords.reduce((sum, item) => sum + Number(item.ingredient_cost || 0), 0)
+  const grossResult = totalRevenue - totalIngredientCost
   const productivity = totalHours > 0 ? totalTons / totalHours : 0
   const dailyTotals = Array.from(filteredRecords.reduce((map, record) => {
     map.set(record.production_date, (map.get(record.production_date) || 0) + Number(record.total_kg || 0) / 1000)
@@ -79,6 +88,9 @@ function Reports() {
         <article className="kpi-card"><div className="kpi-top"><span>Produção total</span><Factory size={18} /></div><strong>{formatNumber(totalTons)} <small>ton</small></strong><p>Massa real registrada</p></article>
         <article className="kpi-card"><div className="kpi-top"><span>Horas trabalhadas</span><Clock size={18} /></div><strong>{formatNumber(totalHours)} <small>h</small></strong><p>Tempo total dos apontamentos</p></article>
         <article className="kpi-card"><div className="kpi-top"><span>Produtividade média</span><TrendingUp size={18} /></div><strong>{formatNumber(productivity)} <small>ton/h</small></strong><p>Produção dividida pelas horas registradas</p></article>
+        <article className="kpi-card"><div className="kpi-top"><span>Faturamento registrado</span><TrendingUp size={18} /></div><strong>{formatCurrency(totalRevenue)}</strong><p>Receita estimada salva nos apontamentos</p></article>
+        <article className="kpi-card"><div className="kpi-top"><span>Custo de matéria-prima</span><Package size={18} /></div><strong>{formatCurrency(totalIngredientCost)}</strong><p>Custos registrados na produção</p></article>
+        <article className="kpi-card"><div className="kpi-top"><span>Resultado bruto</span><ChartNoAxesCombined size={18} /></div><strong>{formatCurrency(grossResult)}</strong><p>Faturamento menos matéria-prima</p></article>
       </section>
 
       <section className="panel reports-trend">
@@ -90,7 +102,7 @@ function Reports() {
         <div className="reports-filters">
           <label className="stock-search"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar produto..." /></label>
           <label className="field"><span>Produto</span><select value={productFilter} onChange={(event) => setProductFilter(event.target.value)}><option value="all">Todos os produtos</option>{productOptions.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
-          <label className="field"><span>Período</span><select value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value)}><option value="all">Todo o histórico</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select></label>
+          <label className="field"><span>Período</span><select value={periodFilter} onChange={(event) => setPeriodFilter(event.target.value)}><option value="week">Semana atual</option><option value="month">Mês atual</option><option value="all">Todo o histórico</option></select></label>
         </div>
         {loading ? <div className="empty-state"><strong>Carregando histórico...</strong></div> : loadError ? <div className="stock-message stock-error">{loadError}</div> : (
           <div className="table-scroll"><table className="consumption-table"><thead><tr><th>Data</th><th>Produto</th><th>Sacos</th><th>Toneladas</th><th>Horas</th><th>Hz médio</th><th>Produtividade</th><th>Paradas</th></tr></thead><tbody>
