@@ -25,5 +25,7 @@ contextBridge.exposeInMainWorld('mantiqueira', {
     move: (movement) => ipcRenderer.invoke('stock:move', movement),
     updateMaterial: (material) =>
       ipcRenderer.invoke('stock:update-material', material),
+    createMaterial: (material) =>
+      ipcRenderer.invoke('stock:create-material', material),
   },
 })
