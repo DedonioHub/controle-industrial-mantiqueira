@@ -95,6 +95,7 @@ function createTables() {
       end_time TEXT,
       total_minutes INTEGER NOT NULL DEFAULT 0,
       stoppage_minutes INTEGER NOT NULL DEFAULT 0,
+      stoppage_notes TEXT,
       milling_tons_per_hour REAL NOT NULL DEFAULT 0,
       FOREIGN KEY (product_id) REFERENCES products(id)
     );
