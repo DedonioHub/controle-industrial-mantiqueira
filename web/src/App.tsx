@@ -29,6 +29,7 @@ import { supabase } from './lib/supabase'
 import MaterialsPage from './modules/MaterialsPage'
 import ProductsPage from './modules/ProductsPage'
 import ProductionPage from './modules/ProductionPage'
+import { FinancePage, ReportsPage } from './modules/FinanceReportsPage'
 
 type Profile = {
   id: string
@@ -439,6 +440,10 @@ function App() {
             <MaterialsPage />
           ) : activePage === 'Produtos e fórmulas' ? (
             <ProductsPage />
+          ) : activePage === 'Financeiro' ? (
+            <FinancePage />
+          ) : activePage === 'Relatórios' ? (
+            <ReportsPage />
           ) : (
             <section className="content-card coming-soon">
               <div className="coming-icon"><PageIcon size={27} /></div>
