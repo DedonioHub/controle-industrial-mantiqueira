@@ -265,3 +265,9 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .module-table { min-width: 600px; }
   .module-card-title { align-items: flex-start; }
 }
+
+.period-switch { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+.period-switch button { min-height:34px; padding:0 12px; border:1px solid var(--border); border-radius:8px; color:#9caa9f; background:#121b15; font-size:10px; font-weight:600; }
+.period-switch button.selected { background:#2b4530; border-color:rgba(131,189,105,.3); color:#c5e6b5; }
+.period-switch button.period-refresh { display:inline-flex; align-items:center; gap:7px; margin-left:auto; background:#1b2820; }
+.report-range { margin:12px 0 0; color:#7d8d82; font-size:10px; }
