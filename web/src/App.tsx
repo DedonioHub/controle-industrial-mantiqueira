@@ -608,6 +608,11 @@ function App() {
                   <div className="metric-value">{metrics.extruderTph === null ? '—' : formatNumber(metrics.extruderTph, 2)} <small>ton/h</small></div>
                   <div className="metric-foot"><span className="foot-neutral">Média ponderada dos períodos</span></div>
                 </article>
+                <article className="metric-card">
+                  <div className="metric-heading"><span>Faturamento potencial</span><div className="metric-icon gold"><CircleDollarSign size={19} /></div></div>
+                  <div className="metric-value">{formatCurrency(metrics.estimatedRevenue)}</div>
+                  <div className="metric-foot"><span className="foot-neutral">Semana selecionada</span></div>
+                </article>
 
               </section>
 
@@ -676,13 +681,6 @@ function App() {
 
               <StockPanel showActions={false} />
 
-              <section className="bottom-grid single">
-                <article className="content-card revenue-card">
-                  <div className="revenue-top"><span>Faturamento potencial da semana selecionada</span><CircleDollarSign size={19} /></div>
-                  <strong>{formatCurrency(metrics.estimatedRevenue)}</strong>
-                  <small>Baseado nos apontamentos cadastrados</small>
-                </article>
-              </section>
               {metricsLoading && <div className="refresh-note"><RefreshCw className="spin" size={14} /> Atualizando indicadores...</div>}
             </>
           ) : activePage === 'Produção' ? (
