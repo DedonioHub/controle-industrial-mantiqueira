@@ -2,8 +2,6 @@ import { useEffect, useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, Plus, RefreshCw, Wheat } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
-type Movement = { id:string; movement_date:string; movement_type:string; quantity_kg:number; unit_cost:number; description:string; raw_materials:{name:string}|null }
-
 type Material = {
   id: string
   name: string
