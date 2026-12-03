@@ -10,6 +10,15 @@ type Material = {
   minimum_stock_kg: number
   active: boolean
 }
+type Movement = {
+  id: string
+  movement_date: string
+  movement_type: 'entry' | 'exit'
+  quantity_kg: number
+  unit_cost: number
+  description: string
+  raw_materials: { name: string } | null
+}
 
 function today() {
   const date = new Date()
@@ -35,11 +44,16 @@ export default function MaterialsPage() {
 
   async function load() {
     setLoading(true)
-    const {data,error} = await supabase.from('raw_materials').select('id,name,cost_per_kg,stock_kg,minimum_stock_kg,active').eq('active',true).order('name')
-    if (error) setMessage(error.message)
-    else {
-      setItems(data || [])
-      if (!materialId && data?.length) setMaterialId(data[0].id)
+    const [materialsResult, movementsResult] = await Promise.all([
+      supabase.from('raw_materials').select('id,name,cost_per_kg,stock_kg,minimum_stock_kg,active').eq('active',true).order('name'),
+      supabase.from('stock_movements').select('id,movement_date,movement_type,quantity_kg,unit_cost,description,raw_materials(name)').order('movement_date',{ascending:false}).order('created_at',{ascending:false}).limit(40),
+    ])
+    if (materialsResult.error || movementsResult.error) {
+      setMessage(materialsResult.error?.message || movementsResult.error?.message || 'Não foi possível carregar o estoque.')
+    } else {
+      setItems(materialsResult.data || [])
+      setMovements((movementsResult.data || []) as Movement[])
+      if (!materialId && materialsResult.data?.length) setMaterialId(materialsResult.data[0].id)
     }
     setLoading(false)
   }
