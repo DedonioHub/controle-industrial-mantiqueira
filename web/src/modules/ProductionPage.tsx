@@ -26,6 +26,7 @@ export default function ProductionPage() {
   const [stoppage,setStoppage]=useState('0')
   const [stoppageNotes,setStoppageNotes]=useState('')
   const [notes,setNotes]=useState('')
+  const [millRate,setMillRate]=useState('')
   const [periods,setPeriods]=useState<Period[]>([{id:1,frequency_hz:'9',start_time:'07:30',end_time:'20:00'}])
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
@@ -72,12 +73,12 @@ export default function ProductionPage() {
         p_product_id:productId,p_production_date:date,p_bags:Number(bags),
         p_start_time:start,p_end_time:end,p_total_minutes:totalMinutes,
         p_stoppage_minutes:stoppageMinutes,p_stoppage_notes:stoppageNotes,p_notes:notes,
-        p_milling_tons_per_hour:periodMinutes>0?totalKg/1000/(periodMinutes/60):0,
+        p_milling_tons_per_hour:millRate.trim()?Number(millRate):0,
         p_periods:mapped as unknown as Json,
       })
       if(error)throw error
       setMessage(`Produção registrada com sucesso. Código: ${String(data).slice(0,8)}. O estoque foi baixado automaticamente.`)
-      setNotes('');setStoppageNotes('');setBags('');await load()
+      setNotes('');setStoppageNotes('');setBags('');setMillRate('');await load()
     }catch(error){setMessage(error instanceof Error?error.message:'Não foi possível registrar a produção.')}
     finally{setSaving(false)}
   }
@@ -120,7 +121,10 @@ export default function ProductionPage() {
           <button type="button" className="icon-button danger-button" aria-label="Remover período" onClick={()=>removePeriod(period.id)} disabled={periods.length===1}><Trash2 size={15}/></button>
         </div>)}
         <div className="module-form-row">
+          <label>Produtividade medida do moinho (ton/h)<input type="number" min="0" step="0.01" value={millRate} onChange={e=>setMillRate(e.target.value)} placeholder="Ex.: 1,00" /><small className="field-hint">Opcional. Informe a medição real da moagem neste turno; não será estimada pela extrusora.</small></label>
           <label>Observações das paradas<input value={stoppageNotes} onChange={e=>setStoppageNotes(e.target.value)} placeholder="Manutenção, falta de matéria-prima..." /></label>
+        </div>
+        <div className="module-form-row">
           <label>Observações do turno<input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Ocorrências e ajustes..." /></label>
         </div>
         {periodMinutes>totalMinutes&&<div className="notice">A soma dos períodos ultrapassa o tempo total de produção.</div>}
