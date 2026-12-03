@@ -362,7 +362,45 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      create_production: {
+        Args: {
+          p_bags: number
+          p_end_time?: string
+          p_milling_tons_per_hour?: number
+          p_notes?: string
+          p_periods?: Json
+          p_product_id: string
+          p_production_date: string
+          p_start_time?: string
+          p_stoppage_minutes?: number
+          p_stoppage_notes?: string
+          p_total_minutes?: number
+        }
+        Returns: string
+      }
+      delete_production: { Args: { p_production_id: string }; Returns: boolean }
+      register_stock_movement: {
+        Args: {
+          p_description?: string
+          p_movement_date?: string
+          p_movement_type: string
+          p_quantity_kg: number
+          p_raw_material_id: string
+          p_unit_cost?: number
+        }
+        Returns: number
+      }
+      save_product_with_formula: {
+        Args: {
+          p_bag_weight_kg: number
+          p_brand: string
+          p_formula: Json
+          p_name: string
+          p_product_id?: string
+          p_sale_price: number
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
