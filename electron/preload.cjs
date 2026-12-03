@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('mantiqueira', {
   production: {
     save: (record) => ipcRenderer.invoke('production:save', record),
     list: (filters) => ipcRenderer.invoke('production:list', filters),
+    delete: (productionId) => ipcRenderer.invoke('production:delete', productionId),
   },
 
   products: {
