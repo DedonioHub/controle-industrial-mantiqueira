@@ -26,6 +26,9 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
+import MaterialsPage from './modules/MaterialsPage'
+import ProductsPage from './modules/ProductsPage'
+import ProductionPage from './modules/ProductionPage'
 
 type Profile = {
   id: string
@@ -293,9 +296,17 @@ function App() {
   if (!session || !profile) return <LoginScreen accessMessage={accessMessage} />
 
   const initials = (profile.full_name || session.user.email || 'M').slice(0, 1).toUpperCase()
-  const pageDescription = activePage === 'Visão geral'
-    ? 'Acompanhe os principais indicadores da fábrica.'
-    : `O módulo de ${activePage.toLowerCase()} será desenvolvido na próxima etapa.`
+  const pageDescriptions: Record<string, string> = {
+    'Visão geral': 'Acompanhe os principais indicadores da fábrica.',
+    'Produção': 'Registre turnos, acompanhe apontamentos e controle o consumo de matéria-prima.',
+    'Estoque': 'Consulte saldos e registre entradas e saídas de matérias-primas.',
+    'Matérias-primas': 'Cadastre ingredientes, custos e níveis mínimos de estoque.',
+    'Produtos e fórmulas': 'Cadastre produtos, embalagens, preços e composição das fórmulas.',
+    'Financeiro': 'Acompanhe custos, receitas e resultados da operação.',
+    'Relatórios': 'Consulte os indicadores e a evolução da fábrica.',
+    'Equipe': 'A administração e as permissões dos funcionários serão configuradas aqui.',
+  }
+  const pageDescription = pageDescriptions[activePage] || 'Módulo do sistema.'
 
   const pageIcon = navigation.find((item) => item.label === activePage)?.icon || LayoutDashboard
   const PageIcon = pageIcon
@@ -318,7 +329,7 @@ function App() {
                   <button key={item.label} type="button" className={`nav-link ${activePage === item.label ? 'active' : ''}`} onClick={() => setActivePage(item.label)}>
                     <Icon size={18} strokeWidth={1.8} />
                     <span>{item.label}</span>
-                    {item.label !== 'Visão geral' && <span className="nav-soon">EM BREVE</span>}
+                    {['Financeiro','Relatórios','Equipe'].includes(item.label) && <span className="nav-soon">EM BREVE</span>}
                   </button>
                 )
               })}
@@ -422,11 +433,17 @@ function App() {
               </section>
               {metricsLoading && <div className="refresh-note"><RefreshCw className="spin" size={14} /> Atualizando indicadores...</div>}
             </>
+          ) : activePage === 'Produção' ? (
+            <ProductionPage />
+          ) : activePage === 'Estoque' || activePage === 'Matérias-primas' ? (
+            <MaterialsPage />
+          ) : activePage === 'Produtos e fórmulas' ? (
+            <ProductsPage />
           ) : (
             <section className="content-card coming-soon">
               <div className="coming-icon"><PageIcon size={27} /></div>
               <span className="overline">PRÓXIMA ETAPA DO PROJETO</span>
-              <h2>Módulo em desenvolvimento</h2>
+              <h2>Módulo em preparação</h2>
               <p>O espaço de <strong>{activePage}</strong> já está reservado. Vamos implementar as funções em etapas e liberar o acesso quando estiverem prontas.</p>
               <button type="button" className="secondary-button" onClick={() => setActivePage('Visão geral')}>Voltar à visão geral</button>
             </section>
