@@ -94,6 +94,7 @@ function Production() {
   const [history, setHistory] = useState<any[]>([])
   const [historyDate, setHistoryDate] = useState(localDate())
   const [loadingHistory, setLoadingHistory] = useState(false)
+  const [deletingId, setDeletingId] = useState<number | null>(null)
 
   useEffect(() => {
     let active = true
@@ -236,6 +237,27 @@ function Production() {
       setMessage('Não foi possível carregar o histórico.')
     } finally {
       setLoadingHistory(false)
+    }
+  }
+
+  async function deleteProduction(record: ProductionRecord) {
+    const confirmed = window.confirm(
+      `Excluir a produção de ${record.product_name || record.product_id} com ${formatNumber(record.bags, 0)} sacos?\\n\\nO sistema também devolverá ao estoque as matérias-primas baixadas automaticamente por esse registro. Esta ação não pode ser desfeita.`,
+    )
+    if (!confirmed) return
+
+    setDeletingId(record.id)
+    setMessage('')
+    try {
+      await window.mantiqueira.production.delete(record.id)
+      await loadHistory()
+      setRawMaterials(await window.mantiqueira.stock.list())
+      setMessage(`Registro de produção #${record.id} excluído.`)
+    } catch (error) {
+      console.error(error)
+      setMessage(error instanceof Error ? `Erro ao excluir: ${error.message}` : 'Não foi possível excluir a produção.')
+    } finally {
+      setDeletingId(null)
     }
   }
 
@@ -718,6 +740,7 @@ function Production() {
                   <th>Períodos</th>
                   <th>Parada</th>
                   <th>Observação da parada</th>
+                  <th>Ação</th>
                 </tr>
               </thead>
               <tbody>
@@ -732,6 +755,18 @@ function Production() {
                     <td>{record.periods?.length || 0}</td>
                     <td>{formatNumber(Number(record.stoppage_minutes || 0) / 60)} h</td>
                     <td>{record.stoppage_notes || '—'}</td>
+                    <td>
+                      <button
+                        className="period-delete"
+                        type="button"
+                        onClick={() => deleteProduction(record)}
+                        disabled={deletingId !== null}
+                        aria-label={`Excluir produção #${record.id}`}
+                        title="Excluir produção"
+                      >
+                        {deletingId === record.id ? <RefreshCw size={17} /> : <Trash2 size={17} />}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
