@@ -184,25 +184,32 @@ function BarChart({title,subtitle,items,unit}:{title:string;subtitle:string;item
   </section>
 }
 
-function ScatterChart({title,subtitle,points}:{title:string;subtitle:string;points:Array<{x:number;y:number;label:string}>}) {
-  const width=860,height=270,left=62,right=24,top=18,bottom=48
-  const xs=points.map(point=>point.x),ys=points.map(point=>point.y)
-  const minX=Math.min(0,...xs),maxX=Math.max(1,...xs),maxY=Math.max(1,...ys)
-  const plotWidth=width-left-right,plotHeight=height-top-bottom
-  const x=(value:number)=>left+((value-minX)/(maxX-minX||1))*plotWidth
-  const y=(value:number)=>top+plotHeight-(value/maxY)*plotHeight
+function LineChart({title,subtitle,items,unit}:{title:string;subtitle:string;items:ChartDatum[];unit:string}) {
+  const width=860,height=290,left=58,right=24,top=22,bottom=52
+  const chartWidth=width-left-right,chartHeight=height-top-bottom
+  const rawMax=Math.max(1,...items.map(item=>item.value))
+  const maxValue=Math.max(10,Math.ceil(rawMax/10)*10)
+  const tickEvery=Math.max(1,Math.ceil(items.length/12))
+  const x=(index:number)=>left+(items.length<=1?chartWidth/2:index/(items.length-1))*chartWidth
+  const y=(value:number)=>top+chartHeight-(value/maxValue)*chartHeight
+  const points=items.map((item,index)=>x(index)+','+y(item.value)).join(' ')
   return <section className="content-card chart-card">
     <div className="chart-heading"><div><span className="overline">GRÁFICO</span><h3>{title}</h3><p>{subtitle}</p></div></div>
-    {points.length===0?<div className="chart-empty">Sem períodos da extrusora neste intervalo.</div>:<div className="chart-svg-wrap">
+    {items.length===0?<div className="chart-empty">Sem dados suficientes neste período.</div>:<div className="chart-svg-wrap">
       <svg viewBox={'0 0 '+width+' '+height} role="img" aria-label={title}>
         {[0,1,2,3,4].map(tick=>{
-          const yy=top+plotHeight-(tick/4)*plotHeight,xx=left+(tick/4)*plotWidth
-          return <g key={tick}><line x1={left} y1={yy} x2={width-right} y2={yy} stroke="rgba(222,190,111,.14)" strokeDasharray="4 5"/><text x={left-9} y={yy+4} textAnchor="end" fill="#a89b7a" fontSize="10">{number(maxY*tick/4,1)}</text><text x={xx} y={height-22} textAnchor="middle" fill="#a89b7a" fontSize="10">{number(minX+(maxX-minX)*tick/4,1)}</text></g>
+          const value=maxValue*tick/4
+          const yy=y(value)
+          return <g key={tick}><line x1={left} y1={yy} x2={width-right} y2={yy} stroke="rgba(222,190,111,.14)" strokeDasharray="4 5"/><text x={left-10} y={yy+4} textAnchor="end" fill="#c5b588" fontSize="10">{number(value,0)}</text></g>
         })}
-        {points.map((point,index)=><circle key={index} cx={x(point.x)} cy={y(point.y)} r="5.5" fill="#d6aa3f" stroke="#f3d67e" strokeWidth="1"><title>{point.label}: {number(point.x,1)} Hz · {number(point.y,2)} ton</title></circle>)}
+        <polyline points={points} fill="none" stroke="#d6aa3f" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/>
+        {items.map((item,index)=><g key={index}>
+          <circle cx={x(index)} cy={y(item.value)} r="5" fill="#f0cf70" stroke="#17130a" strokeWidth="1.5"><title>{item.detail||item.label+': '+number(item.value)+' '+unit}</title></circle>
+          {(index%tickEvery===0||items.length<=14)&&<text x={x(index)} y={height-25} textAnchor="middle" fill="#b6a984" fontSize="9">{item.label}</text>}
+        </g>)}
       </svg>
     </div>}
-    <div className="chart-axis-note">Eixo X: frequência (Hz) · Eixo Y: toneladas por período</div>
+    <div className="chart-axis-note">Eixo Y: {unit} · Cada ponto representa uma hora; passe o cursor para ver o valor.</div>
   </section>
 }
 
@@ -360,20 +367,6 @@ export function ReportsPage() {
     return buckets.map(item=>({...item,detail:item.label+': '+number(item.value,0)+' sacos estimados pela distribuição do período'}))
   },[rows,periods])
 
-  const frequencyPoints=useMemo(()=>{
-    const points:Array<{x:number;y:number;label:string}>=[]
-    const rowMap=new Map(rows.map(row=>[row.id,row]))
-    for(const period of periods) {
-      const row=rowMap.get(period.production_id)
-      const product=row?productMap.get(row.product_id)?.name||'Produto':'Produto'
-      points.push({
-        x:Number(period.frequency_hz),y:Number(period.total_kg)/1000,
-        label:(row?parseDateISO(row.production_date).toLocaleDateString('pt-BR'):'Data')+' · '+product,
-      })
-    }
-    return points
-  },[periods,rows,productMap])
-
   const materialChart=useMemo(()=>{
     const daySet=new Set(movements.map(item=>item.movement_date))
     const labels=[...daySet].sort()
@@ -415,8 +408,7 @@ export function ReportsPage() {
 
     <section className="report-chart-grid">
       <BarChart title="Unidades produzidas por dia" subtitle="Total de sacos registrados em cada dia." items={unitsPerDay} unit="Sacos produzidos"/>
-      <BarChart title="Unidades produzidas por hora" subtitle="Distribuição estimada pelas durações dos períodos registrados." items={unitsPerHour} unit="Sacos estimados por faixa horária"/>
-      <ScatterChart title="Frequência da extrusora x toneladas produzidas" subtitle="Cada ponto representa um período registrado da extrusora." points={frequencyPoints}/>
+      <LineChart title="Unidades produzidas por hora" subtitle="Cada ponto mostra quantos sacos foram estimados em cada hora, distribuindo o total do apontamento pela duração dos períodos." items={unitsPerHour} unit="Sacos estimados por hora"/>
       <MultiLineChart title="Matéria-prima consumida por dia" subtitle="Baixas de estoque vinculadas a apontamentos de produção." labels={materialChart.labels} series={materialChart.series}/>
     </section>
 
