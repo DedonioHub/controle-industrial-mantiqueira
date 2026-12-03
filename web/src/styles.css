@@ -373,7 +373,7 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 
 
 /* Weekly production calendar and hover details */
-.dashboard-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dashboard-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .weekly-production-card { min-width: 0; overflow: visible; }
 .weekly-card-heading { align-items: flex-start; flex-wrap: wrap; }
 .week-range-label { margin: 6px 0 0; color: #aa9e81; font-size: 10px; }
@@ -477,4 +477,22 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .report-date-controls { align-items:stretch; flex-direction:column; }
   .report-date-controls label, .report-date-controls input, .report-date-controls .primary-button { width:100%; }
   .report-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+
+/* Dashboard balance after moving weekly revenue into the KPI row */
+.dashboard-grid + .stock-panel { margin-top: 18px; }
+.dashboard-metrics .metric-value { font-size: clamp(17px, 1.55vw, 25px); }
+.dashboard-metrics .metric-card { min-width: 0; padding: 15px 16px; }
+.dashboard-metrics .metric-heading > span { line-height: 1.35; }
+.movement-filter-controls { display:flex; align-items:flex-end; flex-wrap:wrap; gap:9px; margin:0 0 12px; padding:11px; border:1px solid rgba(220,178,72,.13); border-radius:8px; background:rgba(220,178,72,.035); }
+.movement-filter-controls label { display:flex; flex-direction:column; gap:5px; color:#c8bea7; font-size:9px; }
+.movement-filter-controls input { height:32px; min-width:145px; padding:0 8px; border:1px solid #49402c; border-radius:7px; background:#151411; color:#f0e8d8; color-scheme:dark; font:500 10px 'DM Sans',sans-serif; }
+.movement-filter-controls > span { margin-left:auto; color:#95896f; font-size:9px; }
+@media (max-width: 1360px) {
+  .dashboard-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 800px) {
+  .dashboard-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .movement-filter-controls > span { width:100%; margin-left:0; }
 }
