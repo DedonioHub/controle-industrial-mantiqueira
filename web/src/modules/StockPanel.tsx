@@ -27,7 +27,7 @@ function daysAgo(days:number) {
 const number=(value:number,digits=2)=>new Intl.NumberFormat('pt-BR',{minimumFractionDigits:digits,maximumFractionDigits:digits}).format(value)
 const money=(value:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value)
 
-export default function StockPanel({showActions=true,compact=false}:{showActions?:boolean;compact?:boolean}) {
+export default function StockPanel({showActions=true}:{showActions?:boolean}) {
   const [items,setItems]=useState<Material[]>([])
   const [exits,setExits]=useState<ExitMovement[]>([])
   const [loading,setLoading]=useState(true)
