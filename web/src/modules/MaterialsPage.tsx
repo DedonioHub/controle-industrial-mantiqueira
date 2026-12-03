@@ -38,14 +38,22 @@ export default function MaterialsPage({userId}:{userId:string}) {
   const [unitCost,setUnitCost]=useState(draftSeed?.unitCost||'')
   const [movementDate,setMovementDate]=useState(draftSeed?.movementDate||today())
   const [description,setDescription]=useState(draftSeed?.description||'')
+  const [dateFrom,setDateFrom]=useState('')
+  const [dateTo,setDateTo]=useState('')
+  const [appliedFrom,setAppliedFrom]=useState('')
+  const [appliedTo,setAppliedTo]=useState('')
 
-  async function load() {
+  async function load(from=appliedFrom,to=appliedTo) {
     setLoading(true)
+    let movementQuery=supabase.from('stock_movements')
+      .select('id,movement_date,movement_type,quantity_kg,unit_cost,description,production_id,raw_materials(name)')
+      .order('movement_date',{ascending:false}).order('created_at',{ascending:false})
+    if(from) movementQuery=movementQuery.gte('movement_date',from)
+    if(to) movementQuery=movementQuery.lte('movement_date',to)
+    movementQuery=movementQuery.limit(from||to?200:10)
     const [materialsResult,movementsResult]=await Promise.all([
       supabase.from('raw_materials').select('id,name,cost_per_kg,stock_kg,active').eq('active',true).order('name'),
-      supabase.from('stock_movements')
-        .select('id,movement_date,movement_type,quantity_kg,unit_cost,description,production_id,raw_materials(name)')
-        .order('movement_date',{ascending:false}).order('created_at',{ascending:false}).limit(60),
+      movementQuery,
     ])
     if(materialsResult.error||movementsResult.error) {
       setMessage(materialsResult.error?.message||movementsResult.error?.message||'Não foi possível carregar as matérias-primas.')
@@ -160,6 +168,13 @@ export default function MaterialsPage({userId}:{userId:string}) {
 
     <section className="content-card module-card">
       <div className="module-card-title"><div><span className="overline">MOVIMENTAÇÕES RECENTES</span><h2>Histórico de entradas e saídas</h2></div><button className="secondary-button" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15} className={loading?'spin':''}/> Atualizar</button></div>
+      <div className="movement-filter-controls">
+        <label>De <input type="date" value={dateFrom} max={dateTo||undefined} onChange={event=>setDateFrom(event.target.value)}/></label>
+        <label>Até <input type="date" value={dateTo} min={dateFrom||undefined} onChange={event=>setDateTo(event.target.value)}/></label>
+        <button type="button" className="secondary-button" onClick={()=>{setAppliedFrom(dateFrom);setAppliedTo(dateTo);void load(dateFrom,dateTo)}} disabled={loading||Boolean(dateFrom&&dateTo&&dateFrom>dateTo)}>Filtrar período</button>
+        {(appliedFrom||appliedTo)&&<button type="button" className="small-action" onClick={()=>{setDateFrom('');setDateTo('');setAppliedFrom('');setAppliedTo('');void load('','')}}>Limpar filtro</button>}
+        <span>{(appliedFrom||appliedTo)?'Movimentações no intervalo selecionado':'Exibindo as 10 operações mais recentes'}</span>
+      </div>
       {loading?<div className="module-empty">Carregando movimentações...</div>:movements.length===0?<div className="module-empty"><ArrowDownToLine size={22}/><strong>Nenhuma movimentação registrada.</strong><span>As entradas, saídas e baixas automáticas aparecerão aqui.</span></div>:(
         <div className="table-scroll"><table className="module-table"><thead><tr><th>Data</th><th>Matéria-prima</th><th>Tipo</th><th>Quantidade</th><th>Custo/kg</th><th>Descrição</th><th>Ações</th></tr></thead><tbody>
           {movements.map(movement=><tr key={movement.id}>
