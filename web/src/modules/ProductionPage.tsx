@@ -46,7 +46,7 @@ export default function ProductionPage({userId}:{userId:string}) {
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [message,setMessage]=useState('')
-  const [draftRestored]=useState(Boolean(draftSeed && Object.values(draftSeed).some(value=>value!==''&&value!==undefined)))
+  const [draftRestored,setDraftRestored]=useState(Boolean(draftSeed && (draftSeed.productId || draftSeed.bags || draftSeed.notes || (draftSeed.periods?.length||0)>1 || (draftSeed.date && draftSeed.date!==today()) || (draftSeed.start && draftSeed.start!=='07:30') || (draftSeed.end && draftSeed.end!=='20:00'))))
 
   async function load(){
     setLoading(true)
@@ -59,7 +59,6 @@ export default function ProductionPage({userId}:{userId:string}) {
       const all=p.data||[]
       setProducts(all.filter(item=>item.active))
       setRecords((r.data||[]) as RecordRow[])
-      if(!productId&&all.some(item=>item.active))setProductId(all.find(item=>item.active)!.id)
     }
     setLoading(false)
   }
@@ -67,6 +66,8 @@ export default function ProductionPage({userId}:{userId:string}) {
 
   const persistDraft=()=>{
     try {
+      const hasContent=Boolean(productId || bags.trim() || notes.trim() || date!==today() || start!=='07:30' || end!=='20:00' || periods.length!==1 || periods.some(period=>period.frequency_hz!=='9' || period.start_time!=='07:30' || period.end_time!=='20:00'))
+      if(!hasContent){localStorage.removeItem(draftKey);return}
       const draft:Draft={productId,date,bags,start,end,notes,periods}
       localStorage.setItem(draftKey,JSON.stringify(draft))
     } catch { /* Browser storage may be disabled; the form remains usable. */ }
@@ -117,8 +118,10 @@ export default function ProductionPage({userId}:{userId:string}) {
       if(error)throw error
       localStorage.removeItem(draftKey)
       setMessage('Produção registrada com sucesso. O estoque foi baixado automaticamente.')
+      setProductId('')
       setBags('')
       setNotes('')
+      setDraftRestored(false)
       setDate(today())
       setStart('07:30')
       setEnd('20:00')
