@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { FormEvent, LucideIcon } from 'react'
+import type { FormEvent } from 'react'
 import {
-  Activity,
-  ArrowDownToLine,
   ArrowUpRight,
   BarChart3,
   Bell,
@@ -25,13 +23,14 @@ import {
   Users,
   Wheat,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
 
 type Profile = {
   id: string
   full_name: string
-  role: 'admin' | 'employee'
+  role: string
   active: boolean
 }
 
@@ -90,7 +89,7 @@ function localDateString(date: Date) {
   return `${year}-${month}-${day}`
 }
 
-function LoginScreen() {
+function LoginScreen({ accessMessage }: { accessMessage?: string }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
@@ -176,7 +175,7 @@ function LoginScreen() {
           <button className="text-button" type="button" onClick={handleReset} disabled={busy || resetSent}>
             {resetSent ? 'Solicitação de recuperação enviada' : 'Esqueci minha senha'}
           </button>
-          {message && <div className="notice" role="status">{message}</div>}
+          {(message || accessMessage) && <div className="notice" role="status">{message || accessMessage}</div>}
           <div className="login-security"><ShieldCheck size={16} /> Acesso protegido e monitorado</div>
           <p className="login-closed">A criação de contas é controlada pela administração.</p>
         </div>
@@ -193,7 +192,6 @@ function App() {
   const [activePage, setActivePage] = useState('Visão geral')
   const [metrics, setMetrics] = useState<Metrics>(emptyMetrics)
   const [metricsLoading, setMetricsLoading] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
 
   const verifyProfile = useCallback(async (currentSession: Session | null) => {
     if (!currentSession) {
@@ -274,7 +272,6 @@ function App() {
       console.error('Erro ao carregar indicadores:', error)
     } finally {
       setMetricsLoading(false)
-      setRefreshing(false)
     }
   }, [profile])
 
@@ -293,7 +290,7 @@ function App() {
     return <div className="loading-screen"><div className="brand-symbol"><Leaf size={25} /></div><RefreshCw className="spin" size={20} /><span>Conectando ao Mantiqueira Industrial...</span></div>
   }
 
-  if (!session || !profile) return <LoginScreen />
+  if (!session || !profile) return <LoginScreen accessMessage={accessMessage} />
 
   const initials = (profile.full_name || session.user.email || 'M').slice(0, 1).toUpperCase()
   const pageDescription = activePage === 'Visão geral'
@@ -357,7 +354,7 @@ function App() {
               <p>{pageDescription}</p>
             </div>
             {activePage === 'Visão geral' && (
-              <button className="secondary-button" type="button" onClick={() => { setRefreshing(true); void loadMetrics() }} disabled={metricsLoading}>
+              <button className="secondary-button" type="button" onClick={() => { void loadMetrics() }} disabled={metricsLoading}>
                 <RefreshCw className={metricsLoading ? 'spin' : ''} size={16} /> Atualizar dados
               </button>
             )}
