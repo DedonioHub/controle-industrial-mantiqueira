@@ -115,6 +115,7 @@ interface Window {
       list: (filters?: {
         date?: string
       }) => Promise<ProductionRecord[]>
+      delete: (productionId: number) => Promise<{ success: boolean; restoredMovements: number }>
     }
 
     products: {
