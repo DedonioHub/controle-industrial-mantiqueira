@@ -684,9 +684,9 @@ function App() {
           ) : activePage === 'Produção' ? (
             <ProductionPage userId={profile.id} />
           ) : activePage === 'Estoque' || activePage === 'Matérias-primas' ? (
-            <MaterialsPage />
+            <MaterialsPage userId={profile.id} />
           ) : activePage === 'Produtos e fórmulas' ? (
-            <ProductsPage />
+            <ProductsPage userId={profile.id} />
           ) : activePage === 'Financeiro' ? (
             <FinancePage />
           ) : activePage === 'Relatórios' ? (
