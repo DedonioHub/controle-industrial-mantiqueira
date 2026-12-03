@@ -289,6 +289,35 @@ function registerDatabaseHandlers() {
     }
   })
 
+  ipcMain.handle('production:delete', (_event, productionId) => {
+    const id = Number(productionId)
+    if (!Number.isInteger(id) || id <= 0) throw new Error('Registro de produção inválido.')
+    const db = getDatabase()
+    const exists = db.exec('SELECT id FROM production_records WHERE id = ?', [id])
+    if (!exists.length || !exists[0].values.length) throw new Error('Registro de produção não encontrado.')
+
+    const description = `Consumo automático da produção #${id}`
+    const movements = db.exec(
+      'SELECT material_id, quantity_kg FROM stock_movements WHERE description = ? AND movement_type = ?',
+      [description, 'saida'],
+    )
+    db.run('BEGIN TRANSACTION')
+    try {
+      for (const [materialId, quantity] of (movements[0]?.values || [])) {
+        db.run('UPDATE raw_materials SET stock_kg = stock_kg + ? WHERE id = ?', [Number(quantity || 0), materialId])
+      }
+      db.run('DELETE FROM stock_movements WHERE description = ?', [description])
+      db.run('DELETE FROM production_periods WHERE production_id = ?', [id])
+      db.run('DELETE FROM production_records WHERE id = ?', [id])
+      db.run('COMMIT')
+    } catch (error) {
+      db.run('ROLLBACK')
+      throw error
+    }
+    saveDatabase()
+    return { success: true, restoredMovements: movements[0]?.values?.length || 0 }
+  })
+
   ipcMain.handle('production:list', (_event, filters = {}) => {
     const db = getDatabase()
     const date = filters.date || null
