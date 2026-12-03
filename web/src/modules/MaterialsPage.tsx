@@ -28,21 +28,35 @@ function today() {
 const number = (value: number, digits = 2) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value)
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
 
-export default function MaterialsPage() {
+type MaterialsDraft = {
+  name:string; cost:string; minimum:string; materialId:string; movementType:'entry'|'exit'
+  quantity:string; unitCost:string; movementDate:string; description:string
+}
+function readMaterialsDraft(key:string):Partial<MaterialsDraft>|null {
+  try {
+    const raw=localStorage.getItem(key)
+    if(!raw)return null
+    return JSON.parse(raw) as Partial<MaterialsDraft>
+  } catch { return null }
+}
+
+export default function MaterialsPage({userId}:{userId:string}) {
+  const draftKey='mantiqueira:materials-draft:'+userId
+  const [draftSeed]=useState(()=>readMaterialsDraft(draftKey))
   const [items, setItems] = useState<Material[]>([])
   const [movements, setMovements] = useState<Movement[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
-  const [name, setName] = useState('')
-  const [cost, setCost] = useState('0')
-  const [minimum, setMinimum] = useState('0')
-  const [materialId, setMaterialId] = useState('')
-  const [movementType, setMovementType] = useState<'entry' | 'exit'>('entry')
-  const [quantity, setQuantity] = useState('')
-  const [unitCost, setUnitCost] = useState('')
-  const [movementDate, setMovementDate] = useState(today())
-  const [description, setDescription] = useState('')
+  const [name, setName] = useState(draftSeed?.name||'')
+  const [cost, setCost] = useState(draftSeed?.cost||'0')
+  const [minimum, setMinimum] = useState(draftSeed?.minimum||'0')
+  const [materialId, setMaterialId] = useState(draftSeed?.materialId||'')
+  const [movementType, setMovementType] = useState<'entry' | 'exit'>(draftSeed?.movementType||'entry')
+  const [quantity, setQuantity] = useState(draftSeed?.quantity||'')
+  const [unitCost, setUnitCost] = useState(draftSeed?.unitCost||'')
+  const [movementDate, setMovementDate] = useState(draftSeed?.movementDate||today())
+  const [description, setDescription] = useState(draftSeed?.description||'')
   const [showArchived, setShowArchived] = useState(false)
 
   async function load() {
@@ -68,6 +82,25 @@ export default function MaterialsPage() {
     setLoading(false)
   }
   useEffect(() => { void load() }, [showArchived])
+
+  useEffect(() => {
+    const saveDraft=()=>{
+      try {
+        const draft:MaterialsDraft={name,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description}
+        const hasContent=Boolean(name.trim() || (cost!=='0') || (minimum!=='0') || quantity || unitCost || description.trim() || movementDate!==today())
+        if(hasContent) localStorage.setItem(draftKey,JSON.stringify(draft))
+        else localStorage.removeItem(draftKey)
+      } catch { /* Browser storage may be disabled; the forms remain usable. */ }
+    }
+    saveDraft()
+    window.addEventListener('pagehide',saveDraft)
+    document.addEventListener('visibilitychange',saveDraft)
+    return ()=>{
+      saveDraft()
+      window.removeEventListener('pagehide',saveDraft)
+      document.removeEventListener('visibilitychange',saveDraft)
+    }
+  },[draftKey,name,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description])
 
   async function createMaterial(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
