@@ -379,6 +379,9 @@ export type Database = {
         Returns: string
       }
       delete_production: { Args: { p_production_id: string }; Returns: boolean }
+      delete_product: { Args: { p_product_id: string }; Returns: string }
+      delete_raw_material: { Args: { p_raw_material_id: string }; Returns: string }
+      delete_stock_movement: { Args: { p_movement_id: string }; Returns: boolean }
       register_stock_movement: {
         Args: {
           p_description?: string
