@@ -189,3 +189,79 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .logout-button { display: none; }
   .page-footer { gap: 8px; flex-wrap: wrap; }
 }
+
+
+/* Operational modules */
+.module-stack { display: flex; flex-direction: column; gap: 16px; }
+.module-stats { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+.module-stat { padding: 17px 19px; border: 1px solid var(--border); border-radius: 12px; background: #18231c; }
+.module-stat span { display: block; color: #8e9d92; font-size: 10px; }
+.module-stat strong { display: block; margin-top: 9px; color: #e8f0e9; font: 800 23px 'Manrope',sans-serif; }
+.module-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 15px; }
+.module-card { min-width: 0; }
+.module-card-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.module-card-title h2 { margin: 7px 0 0; color: #e9f0ea; font: 700 16px 'Manrope',sans-serif; }
+.module-icon { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 11px; }
+.module-icon.green { background: rgba(112,170,97,.15); color: #9bd284; }
+.module-icon.blue { background: rgba(95,148,184,.15); color: #8bc0e3; }
+.module-icon.amber { background: rgba(196,157,85,.15); color: #dabc7a; }
+.module-form { display: flex; flex-direction: column; gap: 14px; }
+.module-form label { display: flex; flex-direction: column; gap: 7px; color: #a6b3a9; font-size: 10px; font-weight: 600; min-width: 0; }
+.module-form input, .module-form select, .module-form textarea {
+  width: 100%; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid #34443a; border-radius: 8px;
+  outline: none; background: #121b15; color: #e3ece5; font: 500 11px 'DM Sans',sans-serif;
+}
+.module-form textarea { min-height: 76px; height: auto; padding: 10px 12px; resize: vertical; }
+.module-form input:focus, .module-form select:focus, .module-form textarea:focus { border-color: #729d61; box-shadow: 0 0 0 3px rgba(114,157,97,.12); }
+.module-form input::placeholder, .module-form textarea::placeholder { color: #64746a; }
+.module-form-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; align-items: end; }
+.module-form-row.three { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.form-hint { color: #75877a; font-size: 9px; line-height: 1.55; margin: -3px 0 0; }
+.module-form > .primary-button { align-self: flex-start; min-height: 40px; font-size: 11px; }
+.module-table { width: 100%; border-collapse: collapse; min-width: 650px; }
+.module-table th { padding: 11px 13px; background: #1d2a21; color: #84958a; font-size: 9px; font-weight: 700; letter-spacing: .08em; text-align: left; text-transform: uppercase; }
+.module-table td { padding: 13px; border-bottom: 1px solid var(--border); color: #b3c0b6; font-size: 11px; white-space: nowrap; }
+.module-table tbody tr:last-child td { border-bottom: 0; }
+.module-table td strong { color: #e0e9e2; font-size: 11px; }
+.cell-subtitle { display: block; margin-top: 4px; color: #738479; font-size: 9px; }
+.table-status { display: inline-flex; align-items: center; gap: 6px; border-radius: 20px; padding: 5px 8px; font-size: 9px; }
+.table-status.ok { background: rgba(103,165,93,.13); color: #9dd08a; }
+.table-status.warning { background: rgba(207,155,70,.13); color: #e4be78; }
+.module-empty { min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #829187; text-align: center; font-size: 11px; }
+.module-empty svg { color: #8fbd78; }
+.module-empty strong { color: #d9e4db; font-size: 12px; }
+.module-empty span { color: #748378; font-size: 10px; }
+.module-message { border: 1px solid rgba(119,167,103,.26); border-radius: 10px; padding: 12px 14px; background: rgba(75,119,67,.13); color: #b8d6ac; font-size: 11px; line-height: 1.55; }
+.formula-editor-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 5px; padding-bottom: 10px; border-bottom: 1px solid var(--border); color: #d7e3d9; font-size: 11px; }
+.formula-editor-heading span { color: #91a298; font-size: 10px; }
+.formula-line { grid-template-columns: minmax(0,1.4fr) minmax(100px,1fr) auto; gap: 10px; }
+.formula-line label { min-width: 0; }
+.icon-button.danger-button { color: #c98a81; border-color: rgba(201,138,129,.18); background: rgba(111,53,49,.13); }
+.icon-button.danger-button:hover { color: #f0afa5; background: rgba(141,67,60,.25); }
+.form-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+.form-actions-right { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.small-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--border); border-radius: 7px; background: #1c2920; color: #a9b8ad; padding: 7px 9px; font-size: 9px; font-weight: 600; }
+.small-action:hover { background: #27392b; color: #dce9df; }
+.small-action.danger-text { color: #d99a90; }
+.table-actions { display: flex; align-items: center; gap: 6px; }
+.production-preview { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; padding: 12px 14px; border-radius: 9px; border: 1px solid var(--border); background: #1c2920; color: #87988c; font-size: 10px; }
+.production-preview strong { color: #c5e4b7; font: 800 17px 'Manrope',sans-serif; }
+.period-duration { display: flex; flex-direction: column; gap: 4px; align-self: end; padding: 8px 0; color: #84958a; }
+.period-duration small { font-size: 8px; }
+.period-duration strong { color: #c9d8cd; font-size: 11px; }
+@media (max-width: 900px) {
+  .module-columns { grid-template-columns: 1fr; }
+}
+@media (max-width: 650px) {
+  .module-stats { grid-template-columns: 1fr; gap: 9px; }
+  .module-stat { padding: 13px 15px; }
+  .module-stat strong { font-size: 20px; }
+  .module-form-row, .module-form-row.three { grid-template-columns: 1fr; }
+  .formula-line { grid-template-columns: minmax(0,1fr) auto; }
+  .formula-line label:first-child { grid-column: 1 / -1; }
+  .form-actions { align-items: flex-start; flex-direction: column; }
+  .form-actions-right { width: 100%; }
+  .form-actions-right .primary-button { margin-left: auto; }
+  .module-table { min-width: 600px; }
+  .module-card-title { align-items: flex-start; }
+}
