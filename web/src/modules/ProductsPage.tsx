@@ -1,132 +1,183 @@
 import { useEffect, useState } from 'react'
-import { Edit3, Package, Plus, RefreshCw, Save, Trash2 } from 'lucide-react'
+import { Archive, Edit3, Package, Plus, RefreshCw, Save, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Json } from '../types/database'
 
-type Material = { id:string; name:string }
-type Product = { id:string; name:string; brand:string; bag_weight_kg:number; sale_price:number; active:boolean }
-type FormulaLine = { raw_material_id:string; quantity_kg:string }
+type Material = { id: string; name: string }
+type Product = { id: string; name: string; brand: string; bag_weight_kg: number; sale_price: number; active: boolean }
+type FormulaLine = { raw_material_id: string; quantity_kg: string }
 
-const money = (value:number) => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value)
-const n = (value:number) => new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(value)
+const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
+const n = (value: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(value)
 
 export default function ProductsPage() {
-  const [products,setProducts] = useState<Product[]>([])
-  const [materials,setMaterials] = useState<Material[]>([])
-  const [formulas,setFormulas] = useState<Record<string,FormulaLine[]>>({})
-  const [loading,setLoading] = useState(true)
-  const [saving,setSaving] = useState(false)
-  const [message,setMessage] = useState('')
-  const [editingId,setEditingId] = useState<string|null>(null)
-  const [name,setName] = useState('')
-  const [brand,setBrand] = useState('Mantiqueira Pet')
-  const [bagWeight,setBagWeight] = useState('15')
-  const [salePrice,setSalePrice] = useState('0')
-  const [formula,setFormula] = useState<FormulaLine[]>([{raw_material_id:'',quantity_kg:''}])
+  const [products, setProducts] = useState<Product[]>([])
+  const [materials, setMaterials] = useState<Material[]>([])
+  const [formulas, setFormulas] = useState<Record<string, FormulaLine[]>>({})
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [name, setName] = useState('')
+  const [brand, setBrand] = useState('Mantiqueira Pet')
+  const [bagWeight, setBagWeight] = useState('15')
+  const [salePrice, setSalePrice] = useState('0')
+  const [formula, setFormula] = useState<FormulaLine[]>([{ raw_material_id: '', quantity_kg: '' }])
+  const [showArchived, setShowArchived] = useState(false)
 
   async function load() {
     setLoading(true)
-    const [p,m,f] = await Promise.all([
-      supabase.from('products').select('id,name,brand,bag_weight_kg,sale_price,active').eq('active',true).order('name'),
-      supabase.from('raw_materials').select('id,name').eq('active',true).order('name'),
+    const [p, m, f] = await Promise.all([
+      supabase.from('products').select('id,name,brand,bag_weight_kg,sale_price,active').order('name'),
+      supabase.from('raw_materials').select('id,name').eq('active', true).order('name'),
       supabase.from('product_formula_items').select('product_id,raw_material_id,quantity_kg'),
     ])
-    if (p.error || m.error || f.error) setMessage(p.error?.message || m.error?.message || f.error?.message || 'Falha ao carregar cadastros.')
-    else {
-      setProducts(p.data || [])
+    if (p.error || m.error || f.error) {
+      setMessage(p.error?.message || m.error?.message || f.error?.message || 'Falha ao carregar cadastros.')
+    } else {
+      const allProducts = (p.data || []) as Product[]
+      setProducts(showArchived ? allProducts : allProducts.filter(product => product.active))
       setMaterials(m.data || [])
-      const grouped:Record<string,FormulaLine[]> = {}
+      const grouped: Record<string, FormulaLine[]> = {}
       for (const row of f.data || []) {
         if (!grouped[row.product_id]) grouped[row.product_id] = []
-        grouped[row.product_id].push({raw_material_id:row.raw_material_id,quantity_kg:String(row.quantity_kg)})
+        grouped[row.product_id].push({ raw_material_id: row.raw_material_id, quantity_kg: String(row.quantity_kg) })
       }
       setFormulas(grouped)
     }
     setLoading(false)
   }
-  useEffect(()=>{ void load() },[])
+  useEffect(() => { void load() }, [showArchived])
 
   function resetForm() {
-    setEditingId(null); setName(''); setBrand('Mantiqueira Pet'); setBagWeight('15'); setSalePrice('0')
-    setFormula([{raw_material_id:'',quantity_kg:''}])
-  }
-  function editProduct(product:Product) {
-    setEditingId(product.id); setName(product.name); setBrand(product.brand)
-    setBagWeight(String(product.bag_weight_kg)); setSalePrice(String(product.sale_price))
-    setFormula(formulas[product.id]?.map(line=>({...line})) || [{raw_material_id:'',quantity_kg:''}])
-    window.scrollTo({top:0,behavior:'smooth'})
-  }
-  function updateLine(index:number,field:keyof FormulaLine,value:string) {
-    setFormula(current=>current.map((line,i)=>i===index?{...line,[field]:value}:line))
+    setEditingId(null)
+    setName('')
+    setBrand('Mantiqueira Pet')
+    setBagWeight('15')
+    setSalePrice('0')
+    setFormula([{ raw_material_id: '', quantity_kg: '' }])
   }
 
-  async function saveProduct(event:React.FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setSaving(true); setMessage('')
+  function editProduct(product: Product) {
+    setEditingId(product.id)
+    setName(product.name)
+    setBrand(product.brand)
+    setBagWeight(String(product.bag_weight_kg))
+    setSalePrice(String(product.sale_price))
+    const savedFormula = formulas[product.id] || []
+    setFormula(savedFormula.length ? savedFormula.map(line => ({ ...line })) : [{ raw_material_id: '', quantity_kg: '' }])
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function updateLine(index: number, field: keyof FormulaLine, value: string) {
+    setFormula(current => current.map((line, i) => i === index ? { ...line, [field]: value } : line))
+  }
+
+  async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setSaving(true)
+    setMessage('')
     try {
-      const prepared = formula.filter(line=>line.raw_material_id && Number(line.quantity_kg)>0)
+      const prepared = formula.filter(line => line.raw_material_id && Number(line.quantity_kg) > 0)
       if (!prepared.length) throw new Error('Adicione ao menos um ingrediente à fórmula.')
-      if (new Set(prepared.map(line=>line.raw_material_id)).size!==prepared.length) throw new Error('A fórmula não pode repetir a mesma matéria-prima.')
-      const {error} = await supabase.rpc('save_product_with_formula',{
-        p_name:name.trim(),p_brand:brand.trim(),p_bag_weight_kg:Number(bagWeight),
-        p_sale_price:Number(salePrice),
-        p_product_id:editingId || undefined,
-        p_formula:prepared.map(line=>({raw_material_id:line.raw_material_id,quantity_kg:Number(line.quantity_kg)})) as unknown as Json,
+      if (new Set(prepared.map(line => line.raw_material_id)).size !== prepared.length) {
+        throw new Error('A fórmula não pode repetir a mesma matéria-prima.')
+      }
+      const { error } = await supabase.rpc('save_product_with_formula', {
+        p_name: name.trim(),
+        p_brand: brand.trim(),
+        p_bag_weight_kg: Number(bagWeight),
+        p_sale_price: Number(salePrice),
+        p_product_id: editingId,
+        p_formula: prepared.map(line => ({
+          raw_material_id: line.raw_material_id,
+          quantity_kg: Number(line.quantity_kg),
+        })) as unknown as Json,
       })
       if (error) throw error
-      setMessage(editingId?'Produto atualizado com sucesso.':'Produto cadastrado com sucesso.')
+      setMessage(editingId ? 'Produto atualizado e ativado com sucesso.' : 'Produto cadastrado com sucesso.')
       resetForm()
       await load()
-    } catch(error) {
-      setMessage(error instanceof Error?error.message:'Não foi possível salvar o produto.')
-    } finally { setSaving(false) }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível salvar o produto.')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  async function deactivateProduct(product:Product) {
-    if (!window.confirm(`Desativar o produto ${product.name}? O histórico de produção será preservado.`)) return
-    setSaving(true); setMessage('')
-    const {error}=await supabase.from('products').update({active:false}).eq('id',product.id)
-    if (error) setMessage(error.message)
-    else { setMessage('Produto desativado. O histórico foi preservado.'); await load() }
-    setSaving(false)
+  async function removeProduct(product: Product) {
+    const action = 'Sem histórico de produção, o produto será excluído. Com histórico, será arquivado e o histórico financeiro e produtivo será preservado.'
+    if (!window.confirm('Excluir/arquivar ' + product.name + '?\n\n' + action)) return
+    setSaving(true)
+    setMessage('')
+    try {
+      const { data, error } = await supabase.rpc('delete_product', { p_product_id: product.id })
+      if (error) throw error
+      setMessage(data === 'archived'
+        ? 'Produto arquivado. O histórico foi preservado; para reativar, edite o produto e salve uma nova fórmula.'
+        : 'Produto e fórmula excluídos.')
+      if (editingId === product.id) resetForm()
+      await load()
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível excluir o produto.')
+    } finally {
+      setSaving(false)
+    }
   }
 
-  const formulaWeight = formula.reduce((sum,line)=>sum+Number(line.quantity_kg||0),0)
+  const formulaWeight = formula.reduce((sum, line) => sum + Number(line.quantity_kg || 0), 0)
 
   return (
     <div className="module-stack">
       <section className="content-card module-card">
-        <div className="module-card-title"><div><span className="overline">{editingId?'EDIÇÃO':'CADASTRO'}</span><h2>{editingId?'Editar produto e fórmula':'Novo produto e fórmula'}</h2></div><div className="module-icon amber"><Package size={19}/></div></div>
+        <div className="module-card-title"><div><span className="overline">{editingId ? 'EDIÇÃO' : 'CADASTRO'}</span><h2>{editingId ? 'Editar produto e fórmula' : 'Novo produto e fórmula'}</h2></div><div className="module-icon gold"><Package size={19} /></div></div>
         <form className="module-form" onSubmit={saveProduct}>
           <div className="module-form-row">
-            <label>Nome do produto<input value={name} onChange={e=>setName(e.target.value)} placeholder="Ex.: Cães Adultos Premium" required /></label>
-            <label>Marca<input value={brand} onChange={e=>setBrand(e.target.value)} required /></label>
+            <label>Nome do produto<input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Cães Adultos Premium" required /></label>
+            <label>Marca<input value={brand} onChange={e => setBrand(e.target.value)} required /></label>
           </div>
           <div className="module-form-row">
-            <label>Peso do saco (kg)<input type="number" min="0.001" step="0.001" value={bagWeight} onChange={e=>setBagWeight(e.target.value)} required /></label>
-            <label>Preço de venda por saco (R$)<input type="number" min="0" step="0.01" value={salePrice} onChange={e=>setSalePrice(e.target.value)} required /></label>
+            <label>Peso do saco (kg)<input type="number" min="0.001" step="0.001" value={bagWeight} onChange={e => setBagWeight(e.target.value)} required /></label>
+            <label>Preço de venda por saco (R$)<input type="number" min="0" step="0.01" value={salePrice} onChange={e => setSalePrice(e.target.value)} required /></label>
           </div>
           <div className="formula-editor-heading"><strong>Composição da fórmula</strong><span>Peso total: {n(formulaWeight)} kg</span></div>
-          {formula.map((line,index)=><div className="module-form-row formula-line" key={index}>
-            <label>Matéria-prima<select value={line.raw_material_id} onChange={e=>updateLine(index,'raw_material_id',e.target.value)} required><option value="">Selecione</option>{materials.map(material=><option key={material.id} value={material.id}>{material.name}</option>)}</select></label>
-            <label>Quantidade (kg)<input type="number" min="0.0001" step="0.0001" value={line.quantity_kg} onChange={e=>updateLine(index,'quantity_kg',e.target.value)} required /></label>
-            <button type="button" className="icon-button danger-button" onClick={()=>setFormula(current=>current.length>1?current.filter((_,i)=>i!==index):current)} aria-label="Remover ingrediente"><Trash2 size={16}/></button>
+          {formula.map((line, index) => <div className="module-form-row formula-line" key={index}>
+            <label>Matéria-prima<select value={line.raw_material_id} onChange={e => updateLine(index, 'raw_material_id', e.target.value)} required><option value="">Selecione</option>{materials.map(material => <option key={material.id} value={material.id}>{material.name}</option>)}</select></label>
+            <label>Quantidade (kg)<input type="number" min="0.0001" step="0.0001" value={line.quantity_kg} onChange={e => updateLine(index, 'quantity_kg', e.target.value)} required /></label>
+            <button type="button" className="icon-button danger-button" onClick={() => setFormula(current => current.length > 1 ? current.filter((_, i) => i !== index) : current)} aria-label="Remover ingrediente"><Trash2 size={16} /></button>
           </div>)}
           <div className="form-actions">
-            <button type="button" className="secondary-button" onClick={()=>setFormula(current=>[...current,{raw_material_id:'',quantity_kg:''}])}><Plus size={15}/> Adicionar ingrediente</button>
+            <button type="button" className="secondary-button" onClick={() => setFormula(current => [...current, { raw_material_id: '', quantity_kg: '' }])}><Plus size={15} /> Adicionar ingrediente</button>
             <div className="form-actions-right">
               {editingId && <button type="button" className="secondary-button" onClick={resetForm}>Cancelar edição</button>}
-              <button className="primary-button" disabled={saving || !materials.length}><Save size={16}/> {saving?'Salvando...':'Salvar produto'}</button>
+              <button className="primary-button" disabled={saving || !materials.length}><Save size={16} /> {saving ? 'Salvando...' : 'Salvar produto'}</button>
             </div>
           </div>
-          {!materials.length && <p className="form-hint">Cadastre matérias-primas antes de criar fórmulas.</p>}
+          {!materials.length && <p className="form-hint">Cadastre matérias-primas ativas antes de criar fórmulas.</p>}
         </form>
       </section>
 
       <section className="content-card module-card">
-        <div className="module-card-title"><div><span className="overline">CATÁLOGO</span><h2>Produtos cadastrados</h2></div><button className="secondary-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15} className={loading?'spin':''}/> Atualizar</button></div>
-        {loading?<div className="module-empty">Carregando produtos...</div>:products.length===0?<div className="module-empty"><Package size={23}/><strong>Nenhum produto cadastrado.</strong><span>Cadastre o primeiro produto e sua fórmula.</span></div>:(
-          <div className="table-scroll"><table className="module-table"><thead><tr><th>Produto</th><th>Embalagem</th><th>Preço</th><th>Fórmula</th><th>Ações</th></tr></thead><tbody>
-            {products.map(product=><tr key={product.id}><td><strong>{product.name}</strong><small className="cell-subtitle">{product.brand}</small></td><td>{n(Number(product.bag_weight_kg))} kg</td><td>{money(Number(product.sale_price))}</td><td>{(formulas[product.id]||[]).length} ingredientes</td><td><div className="table-actions"><button type="button" className="small-action" onClick={()=>editProduct(product)}><Edit3 size={14}/> Editar</button><button type="button" className="small-action danger-text" onClick={()=>void deactivateProduct(product)} disabled={saving}>Desativar</button></div></td></tr>)}
+        <div className="module-card-title">
+          <div><span className="overline">CATÁLOGO</span><h2>Produtos cadastrados</h2></div>
+          <div className="form-actions-right">
+            <button className="secondary-button" type="button" onClick={() => setShowArchived(value => !value)}>{showArchived ? <Archive size={15} /> : <Archive size={15} />}{showArchived ? 'Ocultar arquivados' : 'Mostrar arquivados'}</button>
+            <button className="secondary-button" type="button" onClick={() => void load()} disabled={loading}><RefreshCw size={15} className={loading ? 'spin' : ''} /> Atualizar</button>
+          </div>
+        </div>
+        {loading ? <div className="module-empty">Carregando produtos...</div> : products.length === 0 ? <div className="module-empty"><Package size={23} /><strong>Nenhum produto cadastrado.</strong><span>Cadastre o primeiro produto e sua fórmula.</span></div> : (
+          <div className="table-scroll"><table className="module-table"><thead><tr><th>Produto</th><th>Embalagem</th><th>Preço</th><th>Fórmula</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
+            {products.map(product => <tr key={product.id}>
+              <td><strong>{product.name}</strong><small className="cell-subtitle">{product.brand}</small></td>
+              <td>{n(Number(product.bag_weight_kg))} kg</td>
+              <td>{money(Number(product.sale_price))}</td>
+              <td>{(formulas[product.id] || []).length} ingredientes</td>
+              <td><span className={product.active ? 'table-status ok' : 'table-status'}>{product.active ? 'Ativo' : 'Arquivado'}</span></td>
+              <td><div className="table-actions">
+                <button type="button" className="small-action" onClick={() => editProduct(product)}><Edit3 size={14} /> {product.active ? 'Editar' : 'Editar / reativar'}</button>
+                {product.active && <button type="button" className="small-action danger-text" onClick={() => void removeProduct(product)} disabled={saving}><Trash2 size={14} /> Excluir</button>}
+              </div></td>
+            </tr>)}
           </tbody></table></div>
         )}
       </section>
