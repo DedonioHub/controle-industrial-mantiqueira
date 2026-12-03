@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Clock, Factory, Plus, RefreshCw, Save, Trash2 } from 'lucide-react'
+import { Clock, Edit3, Factory, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Json } from '../types/database'
 
@@ -46,6 +46,7 @@ export default function ProductionPage({userId}:{userId:string}) {
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [message,setMessage]=useState('')
+  const [editingId,setEditingId]=useState<string|null>(null)
   const [draftRestored,setDraftRestored]=useState(Boolean(draftSeed && (draftSeed.productId || draftSeed.bags || draftSeed.notes || (draftSeed.periods?.length||0)>1 || (draftSeed.date && draftSeed.date!==today()) || (draftSeed.start && draftSeed.start!=='07:30') || (draftSeed.end && draftSeed.end!=='20:00'))))
 
   async function load(){
@@ -108,16 +109,20 @@ export default function ProductionPage({userId}:{userId:string}) {
       const allocated=mapped.reduce((sum,p)=>sum+p.bags,0)
       let remainder=Number(bags)-allocated
       for(let i=0;remainder>0&&mapped.length;i=(i+1)%mapped.length){mapped[i].bags++;mapped[i].total_kg+=Number(product.bag_weight_kg);remainder--}
-      const {error}=await supabase.rpc('create_production',{
+      const payload={
         p_product_id:productId,p_production_date:date,p_bags:Number(bags),
         p_start_time:start,p_end_time:end,p_total_minutes:totalMinutes,
         p_stoppage_minutes:0,p_stoppage_notes:'',p_notes:notes,
         p_milling_tons_per_hour:0,
         p_periods:mapped as unknown as Json,
-      })
+      }
+      const {error}=editingId
+        ? await supabase.rpc('update_production',{...payload,p_production_id:editingId})
+        : await supabase.rpc('create_production',payload)
       if(error)throw error
       localStorage.removeItem(draftKey)
-      setMessage('Produção registrada com sucesso. O estoque foi baixado automaticamente.')
+      setMessage(editingId?'Produção atualizada e estoque recalculado com sucesso.':'Produção registrada com sucesso. O estoque foi baixado automaticamente.')
+      setEditingId(null)
       setProductId('')
       setBags('')
       setNotes('')
@@ -129,6 +134,38 @@ export default function ProductionPage({userId}:{userId:string}) {
       await load()
     }catch(error){setMessage(error instanceof Error?error.message:'Não foi possível registrar a produção.')}
     finally{setSaving(false)}
+  }
+
+  async function editRecord(record:RecordRow){
+    setSaving(true);setMessage('')
+    try {
+      const {data,error}=await supabase.from('production_periods')
+        .select('period_number,frequency_hz,start_time,end_time')
+        .eq('production_id',record.id).order('period_number')
+      if(error)throw error
+      setEditingId(record.id)
+      setProductId(record.product_id)
+      setDate(record.production_date)
+      setBags(String(record.bags))
+      setStart(record.start_time?.slice(0,5)||'07:30')
+      setEnd(record.end_time?.slice(0,5)||'20:00')
+      setNotes(record.notes||'')
+      const savedPeriods=data||[]
+      setPeriods(savedPeriods.length
+        ? savedPeriods.map((period,index)=>({id:index+1,frequency_hz:String(period.frequency_hz),start_time:period.start_time.slice(0,5),end_time:period.end_time.slice(0,5)}))
+        : [{id:1,frequency_hz:'9',start_time:record.start_time?.slice(0,5)||'07:30',end_time:record.end_time?.slice(0,5)||'20:00'}])
+      setDraftRestored(false)
+      window.scrollTo({top:0,behavior:'smooth'})
+    } catch(error) {
+      setMessage(error instanceof Error?error.message:'Não foi possível carregar a produção para edição.')
+    } finally {setSaving(false)}
+  }
+
+  function cancelEdit(){
+    setEditingId(null)
+    setProductId('');setDate(today());setBags('');setStart('07:30');setEnd('20:00');setNotes('')
+    setPeriods([{id:1,frequency_hz:'9',start_time:'07:30',end_time:'20:00'}])
+    localStorage.removeItem(draftKey)
   }
 
   async function deleteRecord(record:RecordRow){
@@ -147,7 +184,7 @@ export default function ProductionPage({userId}:{userId:string}) {
 
   return <div className="module-stack">
     <section className="content-card module-card">
-      <div className="module-card-title"><div><span className="overline">APONTAMENTO INDUSTRIAL</span><h2>Registrar produção</h2></div><div className="module-icon gold"><Factory size={19}/></div></div>
+      <div className="module-card-title"><div><span className="overline">APONTAMENTO INDUSTRIAL</span><h2>{editingId?'Editar produção':'Registrar produção'}</h2></div><div className="module-icon gold"><Factory size={19}/></div></div>
       {draftRestored&&<div className="draft-restored-note">Rascunho recuperado automaticamente. As alterações são salvas neste navegador enquanto você preenche.</div>}
       <form className="module-form" onSubmit={save}>
         <div className="module-form-row three">
@@ -172,7 +209,7 @@ export default function ProductionPage({userId}:{userId:string}) {
           <label className="full-width-field">Observação da produção<textarea value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Ocorrências, ajustes, manutenção, falta de matéria-prima..." rows={3} /></label>
         </div>
         {periodMinutes>totalMinutes&&<div className="notice">A soma dos períodos ultrapassa o tempo total registrado.</div>}
-        <div className="form-actions"><span className="form-hint">O consumo de cada ingrediente será descontado do estoque automaticamente.</span><button className="primary-button" disabled={saving||!valid}><Save size={16}/> {saving?'Salvando...':'Salvar produção'}</button></div>
+        <div className="form-actions"><span className="form-hint">O estoque será recalculado automaticamente conforme a fórmula do produto.</span><div className="form-actions-right">{editingId&&<button type="button" className="secondary-button" onClick={cancelEdit}><X size={15}/> Cancelar edição</button>}<button className="primary-button" disabled={saving||!valid}><Save size={16}/> {saving?'Salvando...':editingId?'Atualizar produção':'Salvar produção'}</button></div></div>
       </form>
     </section>
 
@@ -180,7 +217,7 @@ export default function ProductionPage({userId}:{userId:string}) {
       <div className="module-card-title"><div><span className="overline">HISTÓRICO</span><h2>Últimos apontamentos</h2></div><button className="secondary-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15} className={loading?'spin':''}/> Atualizar</button></div>
       {loading?<div className="module-empty">Carregando histórico...</div>:records.length===0?<div className="module-empty"><Clock size={23}/><strong>Nenhuma produção registrada.</strong><span>Os apontamentos serão listados aqui.</span></div>:(
         <div className="table-scroll"><table className="module-table"><thead><tr><th>Data</th><th>Produto</th><th>Sacos</th><th>Toneladas</th><th>Horário</th><th>Observação</th><th></th></tr></thead><tbody>
-          {records.map(record=><tr key={record.id}><td>{new Date(record.production_date+'T12:00:00').toLocaleDateString('pt-BR')}</td><td><strong>{productById.get(record.product_id)?.name||'Produto'}</strong><small className="cell-subtitle">{productById.get(record.product_id)?.brand||''}</small></td><td>{fmt(record.bags,0)}</td><td>{fmt(Number(record.total_kg)/1000,2)}</td><td>{record.start_time?.slice(0,5)||'—'} às {record.end_time?.slice(0,5)||'—'}</td><td>{record.notes||'—'}</td><td><button className="icon-button danger-button" type="button" onClick={()=>void deleteRecord(record)} disabled={saving} title="Excluir e devolver estoque"><Trash2 size={15}/></button></td></tr>)}
+          {records.map(record=><tr key={record.id}><td>{new Date(record.production_date+'T12:00:00').toLocaleDateString('pt-BR')}</td><td><strong>{productById.get(record.product_id)?.name||'Produto'}</strong><small className="cell-subtitle">{productById.get(record.product_id)?.brand||''}</small></td><td>{fmt(record.bags,0)}</td><td>{fmt(Number(record.total_kg)/1000,2)}</td><td>{record.start_time?.slice(0,5)||'—'} às {record.end_time?.slice(0,5)||'—'}</td><td>{record.notes||'—'}</td><td><div className="table-actions"><button className="small-action" type="button" onClick={()=>void editRecord(record)} disabled={saving} title="Editar produção"><Edit3 size={14}/> Editar</button><button className="icon-button danger-button" type="button" onClick={()=>void deleteRecord(record)} disabled={saving} title="Excluir e devolver estoque"><Trash2 size={15}/></button></div></td></tr>)}
         </tbody></table></div>
       )}
     </section>
