@@ -15,6 +15,7 @@ type ExitMovement = {
   movement_date:string
   quantity_kg:number
 }
+type ProductionDay = { production_date:string }
 
 function localISO(date:Date) {
   return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0')
@@ -30,6 +31,7 @@ const money=(value:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',curr
 export default function StockPanel({showActions=true}:{showActions?:boolean}) {
   const [items,setItems]=useState<Material[]>([])
   const [exits,setExits]=useState<ExitMovement[]>([])
+  const [productionDays,setProductionDays]=useState<ProductionDay[]>([])
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [message,setMessage]=useState('')
@@ -37,16 +39,19 @@ export default function StockPanel({showActions=true}:{showActions?:boolean}) {
 
   async function load() {
     setLoading(true)
-    const [materialsResult,movementsResult]=await Promise.all([
+    const [materialsResult,movementsResult,productionDaysResult]=await Promise.all([
       supabase.from('raw_materials').select('id,name,cost_per_kg,stock_kg,minimum_stock_kg,active').order('name'),
       supabase.from('stock_movements').select('raw_material_id,movement_date,quantity_kg')
         .eq('movement_type','exit').gte('movement_date',daysAgo(30)).lte('movement_date',localISO(new Date())),
+      supabase.from('production_records').select('production_date')
+        .gte('production_date',daysAgo(30)).lte('production_date',localISO(new Date())),
     ])
-    if(materialsResult.error||movementsResult.error) {
-      setMessage(materialsResult.error?.message||movementsResult.error?.message||'Não foi possível carregar o estoque.')
+    if(materialsResult.error||movementsResult.error||productionDaysResult.error) {
+      setMessage(materialsResult.error?.message||movementsResult.error?.message||productionDaysResult.error?.message||'Não foi possível carregar o estoque.')
     } else {
       setItems((materialsResult.data||[]) as Material[])
       setExits((movementsResult.data||[]) as ExitMovement[])
+      setProductionDays((productionDaysResult.data||[]) as ProductionDay[])
       setMessage('')
     }
     setLoading(false)
@@ -62,16 +67,17 @@ export default function StockPanel({showActions=true}:{showActions?:boolean}) {
       grouped.set(movement.raw_material_id,value)
     }
     const result=new Map<string,{average:number|null;days:number;total:number}>()
+    const operatingDays=new Set(productionDays.map(item=>item.production_date)).size
     for(const item of items) {
       const value=grouped.get(item.id)
       result.set(item.id,{
-        average:value&&value.days.size>0?value.total/value.days.size:null,
-        days:value?.days.size||0,
+        average:value&&value.days.size>0&&operatingDays>0?value.total/operatingDays:null,
+        days:operatingDays,
         total:value?.total||0,
       })
     }
     return result
-  },[items,exits])
+  },[items,exits,productionDays])
 
   async function removeMaterial(item:Material) {
     const action=item.stock_kg>0
@@ -146,9 +152,9 @@ export default function StockPanel({showActions=true}:{showActions?:boolean}) {
                     {average===null
                       ? <p>Não há saídas registradas nos últimos 30 dias. Ainda não existe uma média confiável para prever a duração deste estoque.</p>
                       : <>
-                          <span>Média por dia com consumo: {number(average)} kg/dia</span>
+                          <span>Média por dia com produção: {number(average)} kg/dia</span>
                           <span>Total consumido no período: {number(usage?.total||0)} kg</span>
-                          <span>Dias com saídas registradas: {usage?.days||0}</span>
+                          <span>Dias com produção no período: {usage?.days||0}</span>
                           <p>Com base no ritmo observado nos últimos 30 dias, o saldo atual cobre aproximadamente <b>{number(daysLeft||0,1)} dias de consumo</b>. A estimativa considera dias com saída registrada, não dias corridos.</p>
                         </>}
                   </div>
@@ -162,7 +168,7 @@ export default function StockPanel({showActions=true}:{showActions?:boolean}) {
         </table>
       </div>
     )}
-    <p className="stock-forecast-caption">A previsão usa as saídas registradas nos últimos 30 dias e calcula a média por dia em que houve consumo. Passe o cursor sobre a estimativa para ver a memória do cálculo.</p>
+    <p className="stock-forecast-caption">A previsão usa as saídas registradas nos últimos 30 dias e divide pelos dias com produção registrados nesse período. Passe o cursor sobre a estimativa para ver a memória do cálculo.</p>
     {message&&<div className="module-message">{message}</div>}
   </section>
 }
