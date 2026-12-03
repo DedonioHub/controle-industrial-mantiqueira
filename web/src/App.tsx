@@ -29,6 +29,7 @@ import { supabase } from './lib/supabase'
 import MaterialsPage from './modules/MaterialsPage'
 import ProductsPage from './modules/ProductsPage'
 import ProductionPage from './modules/ProductionPage'
+import StockPanel from './modules/StockPanel'
 import { FinancePage, ReportsPage } from './modules/FinanceReportsPage'
 
 type Profile = {
@@ -491,6 +492,7 @@ function App() {
   })
   const metrics = {
     productions: weeklyRows.length,
+    unitsProduced: weeklyRows.reduce((sum, row) => sum + Number(row.bags), 0),
     tons: weeklyRows.reduce((sum, row) => sum + Number(row.total_kg), 0) / 1000,
     estimatedRevenue: weeklyRows.reduce((sum, row) => sum + Number(row.estimated_revenue || 0), 0),
     downtimeHours: weeklyDays.reduce((sum, day) => sum + (day.downtimeHours || 0), 0),
@@ -592,9 +594,9 @@ function App() {
                   <div className="metric-foot"><span className="foot-neutral">Semana selecionada</span></div>
                 </article>
                 <article className="metric-card">
-                  <div className="metric-heading"><span>Apontamentos</span><div className="metric-icon blue"><ClipboardList size={19} /></div></div>
-                  <div className="metric-value">{formatNumber(metrics.productions)} <small>registros</small></div>
-                  <div className="metric-foot"><span className="foot-neutral">Registros no período</span></div>
+                  <div className="metric-heading"><span>Unidades produzidas</span><div className="metric-icon blue"><ClipboardList size={19} /></div></div>
+                  <div className="metric-value">{formatNumber(metrics.unitsProduced)} <small>sacos</small></div>
+                  <div className="metric-foot"><span className="foot-neutral">Total na semana selecionada</span></div>
                 </article>
                 <article className="metric-card">
                   <div className="metric-heading"><span>Horas paradas</span><div className="metric-icon amber"><Timer size={19} /></div></div>
@@ -672,6 +674,8 @@ function App() {
                 </article>
               </section>
 
+              <StockPanel showActions={false} />
+
               <section className="bottom-grid single">
                 <article className="content-card revenue-card">
                   <div className="revenue-top"><span>Faturamento potencial da semana selecionada</span><CircleDollarSign size={19} /></div>
@@ -683,7 +687,9 @@ function App() {
             </>
           ) : activePage === 'Produção' ? (
             <ProductionPage userId={profile.id} />
-          ) : activePage === 'Estoque' || activePage === 'Matérias-primas' ? (
+          ) : activePage === 'Estoque' ? (
+            <StockPanel />
+          ) : activePage === 'Matérias-primas' ? (
             <MaterialsPage userId={profile.id} />
           ) : activePage === 'Produtos e fórmulas' ? (
             <ProductsPage userId={profile.id} />
