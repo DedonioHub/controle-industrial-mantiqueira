@@ -63,6 +63,8 @@ const navigation: NavItem[] = [
   { label: 'Equipe', icon: Users, section: 'ADMINISTRAÇÃO' },
 ]
 
+const APP_URL = 'https://dedoniohub.github.io/controle-industrial-mantiqueira/'
+
 const emptyMetrics: Metrics = {
   products: 0,
   materials: 0,
@@ -113,7 +115,7 @@ function LoginScreen({ accessMessage }: { accessMessage?: string }) {
           password,
           options: {
             data: { full_name: fullName.trim() },
-            emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).toString(),
+            emailRedirectTo: APP_URL,
           },
         })
         if (error) throw error
@@ -141,7 +143,7 @@ function LoginScreen({ accessMessage }: { accessMessage?: string }) {
     setMessage('')
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).toString(),
+        redirectTo: APP_URL,
       })
       if (error) throw error
       setResetSent(true)
