@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, Plus, RefreshCw, Wheat } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
+type Movement = { id:string; movement_date:string; movement_type:string; quantity_kg:number; unit_cost:number; description:string; raw_materials:{name:string}|null }
+
 type Material = {
   id: string
   name: string
@@ -28,7 +30,8 @@ const number = (value: number, digits=2) => new Intl.NumberFormat('pt-BR',{minim
 const money = (value: number) => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value)
 
 export default function MaterialsPage() {
-  const [items,setItems] = useState<Material[]>([])\n  const [movements,setMovements] = useState<Movement[]>([])
+  const [items,setItems] = useState<Material[]>([])
+  const [movements,setMovements] = useState<Movement[]>([])
   const [loading,setLoading] = useState(true)
   const [saving,setSaving] = useState(false)
   const [message,setMessage] = useState('')
