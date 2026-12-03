@@ -95,23 +95,35 @@ function localDateString(date: Date) {
 
 function LoginScreen({ accessMessage }: { accessMessage?: string }) {
   const [email, setEmail] = useState('')
+  const [fullName, setFullName] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [resetSent, setResetSent] = useState(false)
+  const [mode, setMode] = useState<'login' | 'signup'>('login')
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMessage('')
     setBusy(true)
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      })
-      if (error) throw error
+      if (mode === 'signup') {
+        const { error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { full_name: fullName.trim() } },
+        })
+        if (error) throw error
+        setMessage('Cadastro criado. Confirme o e-mail enviado. Depois informe aqui o endereço usado para que eu libere seu acesso de administrador.')
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
+        if (error) throw error
+      }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível entrar.')
+      setMessage(error instanceof Error ? error.message : 'Não foi possível concluir a solicitação.')
     } finally {
       setBusy(false)
     }
@@ -159,29 +171,40 @@ function LoginScreen({ accessMessage }: { accessMessage?: string }) {
       <section className="login-form-wrap">
         <div className="login-card">
           <div className="login-icon"><LockKeyhole size={22} /></div>
-          <span className="overline">ACESSO RESTRITO</span>
-          <h2>Bem-vindo de volta</h2>
-          <p className="muted">Entre com sua conta de administrador.</p>
+          <span className="overline">{mode === 'login' ? 'ACESSO RESTRITO' : 'PRIMEIRO ACESSO'}</span>
+          <h2>{mode === 'login' ? 'Bem-vindo de volta' : 'Criar acesso da gestão'}</h2>
+          <p className="muted">{mode === 'login' ? 'Entre com sua conta de administrador.' : 'Cadastre seu e-mail e crie sua senha. A conta será liberada como administradora após a confirmação.'}</p>
           <form onSubmit={handleSubmit}>
+            {mode === 'signup' && (
+              <label className="form-label">
+                Nome completo
+                <span className="input-wrap"><Users size={17} /><input value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Seu nome" autoComplete="name" required /></span>
+              </label>
+            )}
             <label className="form-label">
               E-mail
               <span className="input-wrap"><Mail size={17} /><input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="seuemail@empresa.com.br" required /></span>
             </label>
             <label className="form-label">
               Senha
-              <span className="input-wrap"><LockKeyhole size={17} /><input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Sua senha" required /></span>
+              <span className="input-wrap"><LockKeyhole size={17} /><input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="No mínimo 8 caracteres" minLength={8} required /></span>
             </label>
             <button className="primary-button login-button" type="submit" disabled={busy}>
               {busy ? <RefreshCw className="spin" size={17} /> : <LockKeyhole size={17} />}
-              {busy ? 'Entrando...' : 'Entrar no sistema'}
+              {busy ? 'Aguarde...' : mode === 'login' ? 'Entrar no sistema' : 'Criar minha conta'}
             </button>
           </form>
-          <button className="text-button" type="button" onClick={handleReset} disabled={busy || resetSent}>
-            {resetSent ? 'Solicitação de recuperação enviada' : 'Esqueci minha senha'}
+          {mode === 'login' && (
+            <button className="text-button" type="button" onClick={handleReset} disabled={busy || resetSent}>
+              {resetSent ? 'Solicitação de recuperação enviada' : 'Esqueci minha senha'}
+            </button>
+          )}
+          <button className="text-button mode-toggle" type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMessage(''); setResetSent(false) }} disabled={busy}>
+            {mode === 'login' ? 'Primeiro acesso? Criar conta da gestão' : 'Já tenho conta. Voltar para entrar'}
           </button>
           {(message || accessMessage) && <div className="notice" role="status">{message || accessMessage}</div>}
           <div className="login-security"><ShieldCheck size={16} /> Acesso protegido e monitorado</div>
-          <p className="login-closed">A criação de contas é controlada pela administração.</p>
+          <p className="login-closed">Novas contas começam sem permissões administrativas. A liberação é feita pela gestão.</p>
         </div>
       </section>
     </main>
