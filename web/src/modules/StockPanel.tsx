@@ -155,7 +155,7 @@ export default function StockPanel({showActions=true}:{showActions?:boolean}) {
                           <span>Média por dia com produção: {number(average)} kg/dia</span>
                           <span>Total consumido no período: {number(usage?.total||0)} kg</span>
                           <span>Dias com produção no período: {usage?.days||0}</span>
-                          <p>Com base no ritmo observado nos últimos 30 dias, o saldo atual cobre aproximadamente <b>{number(daysLeft||0,1)} dias de consumo</b>. A estimativa considera dias com saída registrada, não dias corridos.</p>
+                          <p>Com base no ritmo observado nos últimos 30 dias, o saldo atual cobre aproximadamente <b>{number(daysLeft||0,1)} dias de consumo</b>. A estimativa considera dias com produção, não dias corridos.</p>
                         </>}
                   </div>
                 </div>
