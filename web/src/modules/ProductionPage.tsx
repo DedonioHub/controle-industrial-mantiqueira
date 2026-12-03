@@ -106,7 +106,7 @@ export default function ProductionPage({userId}:{userId:string}) {
       })
       const allocated=mapped.reduce((sum,p)=>sum+p.bags,0)
       let remainder=Number(bags)-allocated
-      for(let i=0;remainder>0&&mapped.length;i=(i+1)%mapped.length){mapped[i].bags++;mapped[i].total_kg+=Number(product.bag_weight_kg)}
+      for(let i=0;remainder>0&&mapped.length;i=(i+1)%mapped.length){mapped[i].bags++;mapped[i].total_kg+=Number(product.bag_weight_kg);remainder--}
       const {data,error}=await supabase.rpc('create_production',{
         p_product_id:productId,p_production_date:date,p_bags:Number(bags),
         p_start_time:start,p_end_time:end,p_total_minutes:totalMinutes,
