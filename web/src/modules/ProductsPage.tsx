@@ -88,7 +88,7 @@ export default function ProductsPage() {
         p_brand: brand.trim(),
         p_bag_weight_kg: Number(bagWeight),
         p_sale_price: Number(salePrice),
-        p_product_id: editingId,
+        p_product_id: editingId || undefined,
         p_formula: prepared.map(line => ({
           raw_material_id: line.raw_material_id,
           quantity_kg: Number(line.quantity_kg),
