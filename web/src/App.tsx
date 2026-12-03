@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   ArrowUpRight,
@@ -6,6 +6,8 @@ import {
   Bell,
   Boxes,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   CircleDollarSign,
   ClipboardList,
   Factory,
@@ -42,13 +44,38 @@ type NavItem = {
   section: string
 }
 
-type Metrics = {
-  productions: number
-  tons: number
-  estimatedRevenue: number
-  downtimeHours: number
-  extruderTph: number | null
-  millTph: number | null
+type DashboardPeriod = {
+  period_number: number
+  start_time: string
+  end_time: string
+  duration_minutes: number
+  frequency_hz: number
+  total_kg: number
+}
+
+type DashboardIngredient = {
+  name: string
+  quantity_kg: number
+  unit_cost: number
+}
+
+type DashboardRecord = {
+  id: string
+  product_id: string
+  production_date: string
+  bags: number
+  total_kg: number
+  start_time: string | null
+  end_time: string | null
+  total_minutes: number
+  stoppage_minutes: number
+  stoppage_notes: string
+  notes: string
+  estimated_revenue: number
+  productName: string
+  brand: string
+  periods: DashboardPeriod[]
+  ingredients: DashboardIngredient[]
 }
 
 const navigation: NavItem[] = [
@@ -63,15 +90,6 @@ const navigation: NavItem[] = [
 ]
 
 const APP_URL = 'https://dedoniohub.github.io/controle-industrial-mantiqueira/'
-
-const emptyMetrics: Metrics = {
-  productions: 0,
-  tons: 0,
-  estimatedRevenue: 0,
-  downtimeHours: 0,
-  extruderTph: null,
-  millTph: null,
-}
 
 function formatNumber(value: number, digits = 0) {
   return new Intl.NumberFormat('pt-BR', {
@@ -129,50 +147,76 @@ function minutesFromClock(value: string | null) {
   return hours * 60 + minutes
 }
 
-function calculateDowntimeHours(rows: Array<{
-  production_date: string
-  start_time: string | null
-  end_time: string | null
-  stoppage_minutes: number
-}>) {
-  const days = new Map<string, { intervals: Array<[number, number]>; manualStops: number }>()
+function parseLocalDate(value: string) {
+  const parts = value.split('-').map(Number)
+  return new Date(parts[0], parts[1] - 1, parts[2])
+}
+
+function weekStartFor(date: Date) {
+  const start = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7))
+  return start
+}
+
+function shiftDate(value: string, days: number) {
+  const date = parseLocalDate(value)
+  date.setDate(date.getDate() + days)
+  return localDateString(date)
+}
+
+function calculateDayDowntimeHours(rows: DashboardRecord[]) {
+  if (!rows.length) return null
+  const intervals: Array<[number, number]> = []
+  let manualStops = 0
   for (const row of rows) {
-    const day = days.get(row.production_date) || { intervals: [], manualStops: 0 }
     const start = minutesFromClock(row.start_time)
     let end = minutesFromClock(row.end_time)
     if (start !== null && end !== null) {
       if (end < start) end += 1440
       const clippedStart = Math.max(start, 7 * 60)
       const clippedEnd = Math.min(end, 23 * 60)
-      if (clippedEnd > clippedStart) day.intervals.push([clippedStart, clippedEnd])
+      if (clippedEnd > clippedStart) intervals.push([clippedStart, clippedEnd])
     }
-    day.manualStops += Math.max(0, Number(row.stoppage_minutes || 0))
-    days.set(row.production_date, day)
+    manualStops += Math.max(0, Number(row.stoppage_minutes || 0))
   }
+  intervals.sort((a, b) => a[0] - b[0])
+  let covered = 0
+  let currentStart: number | null = null
+  let currentEnd = 0
+  for (const interval of intervals) {
+    const start = interval[0]
+    const end = interval[1]
+    if (currentStart === null) {
+      currentStart = start
+      currentEnd = end
+    } else if (start <= currentEnd) {
+      currentEnd = Math.max(currentEnd, end)
+    } else {
+      covered += currentEnd - currentStart
+      currentStart = start
+      currentEnd = end
+    }
+  }
+  if (currentStart !== null) covered += currentEnd - currentStart
+  return Math.min(16, Math.max(0, 16 * 60 - covered + manualStops) / 60)
+}
 
-  let totalStopped = 0
-  for (const day of days.values()) {
-    const intervals = day.intervals.sort((a, b) => a[0] - b[0])
-    let covered = 0
-    let currentStart: number | null = null
-    let currentEnd = 0
-    for (const [start, end] of intervals) {
-      if (currentStart === null) {
-        currentStart = start
-        currentEnd = end
-      } else if (start <= currentEnd) {
-        currentEnd = Math.max(currentEnd, end)
-      } else {
-        covered += currentEnd - currentStart
-        currentStart = start
-        currentEnd = end
+function extruderAverage(rows: DashboardRecord[]) {
+  let totalTons = 0
+  let totalHours = 0
+  for (const row of rows) {
+    if (row.periods.length) {
+      totalTons += row.periods.reduce((sum, period) => sum + Number(period.total_kg || 0), 0) / 1000
+      totalHours += row.periods.reduce((sum, period) => sum + Number(period.duration_minutes || 0), 0) / 60
+    } else {
+      const minutes = Math.max(0, Number(row.total_minutes || 0) - Number(row.stoppage_minutes || 0))
+      if (minutes > 0) {
+        totalTons += Number(row.total_kg || 0) / 1000
+        totalHours += minutes / 60
       }
     }
-    if (currentStart !== null) covered += currentEnd - currentStart
-    const activeMinutes = Math.max(0, covered - day.manualStops)
-    totalStopped += Math.max(0, 16 * 60 - activeMinutes)
   }
-  return totalStopped / 60
+  return totalHours > 0 ? totalTons / totalHours : null
 }
 
 function LoginScreen({ accessMessage }: { accessMessage?: string }) {
@@ -296,8 +340,10 @@ function App() {
   const [checking, setChecking] = useState(true)
   const [accessMessage, setAccessMessage] = useState('')
   const [activePage, setActivePage] = useState('Visão geral')
-  const [metrics, setMetrics] = useState<Metrics>(emptyMetrics)
+  const [selectedWeekStart, setSelectedWeekStart] = useState(() => localDateString(weekStartFor(new Date())))
+  const [weeklyRows, setWeeklyRows] = useState<DashboardRecord[]>([])
   const [metricsLoading, setMetricsLoading] = useState(false)
+  const [weeklyError, setWeeklyError] = useState('')
 
   const verifyProfile = useCallback(async (currentSession: Session | null) => {
     if (!currentSession) {
@@ -345,64 +391,111 @@ function App() {
     }
   }, [verifyProfile])
 
-  const loadMetrics = useCallback(async () => {
+  const loadWeeklyData = useCallback(async () => {
     if (!profile) return
     setMetricsLoading(true)
+    setWeeklyError('')
     try {
-      const monday = new Date()
-      monday.setHours(0, 0, 0, 0)
-      monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
-      const weekStart = localDateString(monday)
+      const weekEnd = shiftDate(selectedWeekStart, 6)
+      const [recordsResult, productsResult] = await Promise.all([
+        supabase.from('production_records')
+          .select('id,product_id,production_date,bags,total_kg,start_time,end_time,total_minutes,stoppage_minutes,stoppage_notes,notes,estimated_revenue')
+          .gte('production_date', selectedWeekStart)
+          .lte('production_date', weekEnd)
+          .order('production_date', { ascending: true }),
+        supabase.from('products').select('id,name,brand'),
+      ])
+      if (recordsResult.error) throw recordsResult.error
+      if (productsResult.error) throw productsResult.error
 
-      const productionResult = await supabase.from('production_records')
-        .select('id,production_date,start_time,end_time,total_minutes,stoppage_minutes,total_kg,estimated_revenue,milling_tons_per_hour')
-        .gte('production_date', weekStart)
-      if (productionResult.error) throw productionResult.error
-
-      const rows = productionResult.data || []
-      const ids = rows.map(item => item.id)
-      const periodResult = ids.length
-        ? await supabase.from('production_periods').select('production_id,duration_minutes,total_kg').in('production_id', ids)
-        : { data: [], error: null }
-      if (periodResult.error) throw periodResult.error
-
-      const periodRows = periodResult.data || []
-      const recordsWithPeriods = new Set(periodRows.map(item => item.production_id))
-      let extruderTons = periodRows.reduce((sum, item) => sum + Number(item.total_kg || 0) / 1000, 0)
-      let extruderHours = periodRows.reduce((sum, item) => sum + Number(item.duration_minutes || 0) / 60, 0)
-      for (const item of rows) {
-        if (recordsWithPeriods.has(item.id)) continue
-        const minutes = Math.max(0, Number(item.total_minutes || 0) - Number(item.stoppage_minutes || 0))
-        if (minutes > 0) {
-          extruderTons += Number(item.total_kg || 0) / 1000
-          extruderHours += minutes / 60
-        }
+      const rawRows = recordsResult.data || []
+      const ids = rawRows.map(row => row.id)
+      let periodRows: DashboardPeriod[] = []
+      let movementRows: Array<{production_id:string|null;quantity_kg:number;unit_cost:number;raw_materials:{name:string}|null}> = []
+      if (ids.length) {
+        const [periodResult, movementResult] = await Promise.all([
+          supabase.from('production_periods')
+            .select('production_id,period_number,start_time,end_time,duration_minutes,frequency_hz,total_kg')
+            .in('production_id', ids)
+            .order('period_number', { ascending: true }),
+          supabase.from('stock_movements')
+            .select('production_id,quantity_kg,unit_cost,raw_materials(name)')
+            .in('production_id', ids)
+            .eq('movement_type', 'exit'),
+        ])
+        if (periodResult.error) throw periodResult.error
+        if (movementResult.error) throw movementResult.error
+        periodRows = (periodResult.data || []) as unknown as DashboardPeriod[]
+        movementRows = (movementResult.data || []) as typeof movementRows
       }
 
-      const millRows = rows.filter(item => Number(item.milling_tons_per_hour || 0) > 0)
-      const millWeight = millRows.reduce((sum, item) => sum + Math.max(1, Number(item.total_minutes || 0) - Number(item.stoppage_minutes || 0)), 0)
-      const millTph = millWeight > 0
-        ? millRows.reduce((sum, item) => sum + Number(item.milling_tons_per_hour) * Math.max(1, Number(item.total_minutes || 0) - Number(item.stoppage_minutes || 0)), 0) / millWeight
-        : null
+      const productMap = new Map((productsResult.data || []).map(product => [product.id, product]))
+      const periodsByProduction = new Map<string, DashboardPeriod[]>()
+      for (const period of periodRows as Array<DashboardPeriod & {production_id:string}>) {
+        const list = periodsByProduction.get(period.production_id) || []
+        list.push(period)
+        periodsByProduction.set(period.production_id, list)
+      }
+      const ingredientsByProduction = new Map<string, DashboardIngredient[]>()
+      for (const movement of movementRows) {
+        if (!movement.production_id) continue
+        const list = ingredientsByProduction.get(movement.production_id) || []
+        list.push({
+          name: movement.raw_materials?.name || 'Matéria-prima',
+          quantity_kg: Number(movement.quantity_kg),
+          unit_cost: Number(movement.unit_cost),
+        })
+        ingredientsByProduction.set(movement.production_id, list)
+      }
 
-      setMetrics({
-        productions: rows.length,
-        tons: rows.reduce((sum, item) => sum + Number(item.total_kg || 0), 0) / 1000,
-        estimatedRevenue: rows.reduce((sum, item) => sum + Number(item.estimated_revenue || 0), 0),
-        downtimeHours: calculateDowntimeHours(rows),
-        extruderTph: extruderHours > 0 ? extruderTons / extruderHours : null,
-        millTph,
+      const enriched: DashboardRecord[] = rawRows.map(row => {
+        const product = productMap.get(row.product_id)
+        return {
+          ...row,
+          productName: product?.name || 'Produto',
+          brand: product?.brand || '',
+          periods: periodsByProduction.get(row.id) || [],
+          ingredients: ingredientsByProduction.get(row.id) || [],
+        }
       })
+      setWeeklyRows(enriched)
     } catch (error) {
-      console.error('Erro ao carregar indicadores:', error)
+      setWeeklyError(error instanceof Error ? error.message : 'Não foi possível carregar a semana.')
     } finally {
       setMetricsLoading(false)
     }
-  }, [profile])
+  }, [profile, selectedWeekStart])
 
   useEffect(() => {
-    if (profile) void loadMetrics()
-  }, [profile, loadMetrics])
+    if (profile) void loadWeeklyData()
+  }, [profile, loadWeeklyData])
+
+  const weekEnd = shiftDate(selectedWeekStart, 6)
+  const weekLabel = parseLocalDate(selectedWeekStart).toLocaleDateString('pt-BR') + ' a ' + parseLocalDate(weekEnd).toLocaleDateString('pt-BR')
+  const weeklyDays = Array.from({ length: 7 }, (_, index) => {
+    const iso = shiftDate(selectedWeekStart, index)
+    const records = weeklyRows.filter(row => row.production_date === iso)
+    const bags = records.reduce((sum, row) => sum + Number(row.bags), 0)
+    const totalKg = records.reduce((sum, row) => sum + Number(row.total_kg), 0)
+    const products = Array.from(new Set(records.map(row => row.productName))).join(', ')
+    return {
+      iso,
+      label: parseLocalDate(iso).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', ''),
+      records,
+      bags,
+      totalKg,
+      products: products || 'Sem apontamento',
+      extruderTph: extruderAverage(records),
+      downtimeHours: calculateDayDowntimeHours(records),
+    }
+  })
+  const metrics = {
+    productions: weeklyRows.length,
+    tons: weeklyRows.reduce((sum, row) => sum + Number(row.total_kg), 0) / 1000,
+    estimatedRevenue: weeklyRows.reduce((sum, row) => sum + Number(row.estimated_revenue || 0), 0),
+    downtimeHours: weeklyDays.reduce((sum, day) => sum + (day.downtimeHours || 0), 0),
+    extruderTph: extruderAverage(weeklyRows),
+  }
 
   async function handleLogout() {
     await supabase.auth.signOut()
@@ -484,7 +577,7 @@ function App() {
               <p>{pageDescription}</p>
             </div>
             {activePage === 'Visão geral' && (
-              <button className="secondary-button" type="button" onClick={() => { void loadMetrics() }} disabled={metricsLoading}>
+              <button className="secondary-button" type="button" onClick={() => { void loadWeeklyData() }} disabled={metricsLoading}>
                 <RefreshCw className={metricsLoading ? 'spin' : ''} size={16} /> Atualizar dados
               </button>
             )}
@@ -494,14 +587,14 @@ function App() {
             <>
               <section className="metric-grid">
                 <article className="metric-card">
-                  <div className="metric-heading"><span>Produção na semana</span><div className="metric-icon gold"><Factory size={19} /></div></div>
+                  <div className="metric-heading"><span>Produção no período</span><div className="metric-icon gold"><Factory size={19} /></div></div>
                   <div className="metric-value">{formatNumber(metrics.tons, 2)} <small>ton</small></div>
-                  <div className="metric-foot"><span className="foot-neutral">Desde segunda-feira</span></div>
+                  <div className="metric-foot"><span className="foot-neutral">Semana selecionada</span></div>
                 </article>
                 <article className="metric-card">
                   <div className="metric-heading"><span>Apontamentos</span><div className="metric-icon blue"><ClipboardList size={19} /></div></div>
                   <div className="metric-value">{formatNumber(metrics.productions)} <small>registros</small></div>
-                  <div className="metric-foot"><span className="foot-neutral">Produções nesta semana</span></div>
+                  <div className="metric-foot"><span className="foot-neutral">Registros no período</span></div>
                 </article>
                 <article className="metric-card">
                   <div className="metric-heading"><span>Horas paradas</span><div className="metric-icon amber"><Timer size={19} /></div></div>
@@ -513,25 +606,60 @@ function App() {
                   <div className="metric-value">{metrics.extruderTph === null ? '—' : formatNumber(metrics.extruderTph, 2)} <small>ton/h</small></div>
                   <div className="metric-foot"><span className="foot-neutral">Média ponderada dos períodos</span></div>
                 </article>
-                <article className="metric-card">
-                  <div className="metric-heading"><span>Média do moinho</span><div className="metric-icon violet"><Wheat size={19} /></div></div>
-                  <div className="metric-value">{metrics.millTph === null ? '—' : formatNumber(metrics.millTph, 2)} <small>ton/h</small></div>
-                  <div className="metric-foot"><span className="foot-neutral">Medições informadas nos turnos</span></div>
-                </article>
+
               </section>
 
               <section className="dashboard-grid">
-                <article className="content-card production-card">
-                  <div className="card-heading">
-                    <div><span className="overline">ACOMPANHAMENTO</span><h2>Resumo de produção</h2></div>
-                    <span className="period-tag">ESTA SEMANA</span>
+                <article className="content-card production-card weekly-production-card">
+                  <div className="card-heading weekly-card-heading">
+                    <div><span className="overline">ACOMPANHAMENTO</span><h2>Resumo diário da produção</h2><p className="week-range-label">Semana de {weekLabel}</p></div>
+                    <div className="week-controls">
+                      <button type="button" className="week-nav-button" onClick={() => setSelectedWeekStart(shiftDate(selectedWeekStart, -7))} aria-label="Semana anterior"><ChevronLeft size={17}/></button>
+                      <input aria-label="Escolher uma data da semana" type="date" value={selectedWeekStart} onChange={event => { if(event.target.value) setSelectedWeekStart(localDateString(weekStartFor(parseLocalDate(event.target.value)))) }} />
+                      <button type="button" className="week-nav-button" onClick={() => setSelectedWeekStart(shiftDate(selectedWeekStart, 7))} aria-label="Próxima semana"><ChevronRight size={17}/></button>
+                      <button type="button" className="week-current-button" onClick={() => setSelectedWeekStart(localDateString(weekStartFor(new Date())))}>Esta semana</button>
+                    </div>
                   </div>
-                  <div className="empty-dashboard">
-                    <div className="empty-icon"><Factory size={24} /></div>
-                    <strong>{metrics.productions ? 'Indicadores atualizados' : 'Ainda não há produções registradas'}</strong>
-                    <p>{metrics.productions ? 'Os dados serão exibidos aqui conforme os lançamentos forem feitos.' : 'Quando os primeiros apontamentos forem cadastrados, o acompanhamento aparecerá neste painel.'}</p>
-                  </div>
-                  <div className="card-footer"><span>Produção semanal</span><strong>{formatNumber(metrics.tons, 2)} ton</strong></div>
+                  {metricsLoading ? <div className="module-empty">Carregando dados da semana...</div> : (
+                    <div className="weekly-table-wrap">
+                      <table className="weekly-summary-table">
+                        <thead><tr><th>Data</th><th>Produto</th><th>Quantidade produzida</th><th>Média extrusora</th><th>Horas paradas</th></tr></thead>
+                        <tbody>
+                          {weeklyDays.map(day => (
+                            <tr className="weekly-day-row" key={day.iso}>
+                              <td>
+                                <div className="day-hover-target" tabIndex={0}>
+                                  <strong>{day.label}</strong>
+                                  <small>{parseLocalDate(day.iso).toLocaleDateString('pt-BR')}</small>
+                                  <div className="day-popover">
+                                    <div className="day-popover-heading"><strong>{parseLocalDate(day.iso).toLocaleDateString('pt-BR', { weekday:'long', day:'2-digit', month:'long' })}</strong><span>{day.records.length} apontamento(s)</span></div>
+                                    {day.records.length === 0 ? <p className="popover-empty">Nenhuma produção registrada neste dia.</p> : day.records.map(record => (
+                                      <section className="popover-production" key={record.id}>
+                                        <div className="popover-product-heading"><strong>{record.brand} · {record.productName}</strong><span>{formatNumber(record.bags)} sacos · {formatNumber(Number(record.total_kg)/1000, 2)} ton</span></div>
+                                        <p className="popover-line">Horário: {record.start_time?.slice(0,5) || '—'} às {record.end_time?.slice(0,5) || '—'}</p>
+                                        <p className="popover-line">Média da extrusora: {record.periods.length ? formatNumber(extruderAverage([record]) || 0, 2) + ' ton/h' : 'sem períodos detalhados'}</p>
+                                        {record.periods.length > 0 && <div className="popover-period-list"><strong>Períodos da extrusora</strong>{record.periods.map((period, index) => <span key={index}>{period.start_time.slice(0,5)}–{period.end_time.slice(0,5)} · {formatNumber(period.frequency_hz,1)} Hz · {formatNumber(period.total_kg/1000,2)} ton</span>)}</div>}
+                                        <div className="popover-ingredients"><strong>Consumo por ingrediente</strong>
+                                          {record.ingredients.length ? record.ingredients.map((ingredient,index) => <span key={index}>{ingredient.name}: {formatNumber(ingredient.quantity_kg,2)} kg · {formatCurrency(ingredient.quantity_kg * ingredient.unit_cost)}</span>) : <span>Não há movimentações detalhadas vinculadas a este apontamento.</span>}
+                                        </div>
+                                        <div className="popover-notes"><strong>Observação da produção</strong><p>{record.notes || record.stoppage_notes || 'Nenhuma observação registrada.'}</p></div>
+                                      </section>
+                                    ))}
+                                  </div>
+                                </div>
+                              </td>
+                              <td>{day.products}</td>
+                              <td>{day.records.length ? formatNumber(day.bags) + ' sacos · ' + formatNumber(day.totalKg/1000,2) + ' ton' : '—'}</td>
+                              <td>{day.extruderTph === null ? '—' : formatNumber(day.extruderTph,2) + ' ton/h'}</td>
+                              <td>{day.downtimeHours === null ? '—' : formatNumber(day.downtimeHours,1) + ' h'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  {weeklyError && <div className="notice">{weeklyError}</div>}
+                  <div className="card-footer"><span>Produção na semana selecionada</span><strong>{formatNumber(metrics.tons, 2)} ton · {formatNumber(metrics.productions)} apontamento(s)</strong></div>
                 </article>
 
                 <article className="content-card quick-card">
@@ -546,7 +674,7 @@ function App() {
 
               <section className="bottom-grid single">
                 <article className="content-card revenue-card">
-                  <div className="revenue-top"><span>Faturamento potencial registrado na semana</span><CircleDollarSign size={19} /></div>
+                  <div className="revenue-top"><span>Faturamento potencial da semana selecionada</span><CircleDollarSign size={19} /></div>
                   <strong>{formatCurrency(metrics.estimatedRevenue)}</strong>
                   <small>Baseado nos apontamentos cadastrados</small>
                 </article>
@@ -554,7 +682,7 @@ function App() {
               {metricsLoading && <div className="refresh-note"><RefreshCw className="spin" size={14} /> Atualizando indicadores...</div>}
             </>
           ) : activePage === 'Produção' ? (
-            <ProductionPage />
+            <ProductionPage userId={profile.id} />
           ) : activePage === 'Estoque' || activePage === 'Matérias-primas' ? (
             <MaterialsPage />
           ) : activePage === 'Produtos e fórmulas' ? (
