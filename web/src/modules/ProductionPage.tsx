@@ -20,7 +20,7 @@ export default function ProductionPage() {
   const [records,setRecords]=useState<RecordRow[]>([])
   const [productId,setProductId]=useState('')
   const [date,setDate]=useState(today())
-  const [bags,setBags]=useState('890')
+  const [bags,setBags]=useState('')
   const [start,setStart]=useState('07:30')
   const [end,setEnd]=useState('20:00')
   const [stoppage,setStoppage]=useState('0')
