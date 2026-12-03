@@ -4,8 +4,12 @@ name: Gerar instalador Windows
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    tags:
+      - 'v*'
+
+concurrency:
+  group: windows-installer
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -35,3 +39,4 @@ jobs:
           name: Mantiqueira-Industrial-Windows
           path: release/*.exe
           if-no-files-found: error
+          retention-days: 3
