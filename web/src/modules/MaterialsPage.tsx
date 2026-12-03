@@ -19,7 +19,7 @@ const number = (value: number, digits=2) => new Intl.NumberFormat('pt-BR',{minim
 const money = (value: number) => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value)
 
 export default function MaterialsPage() {
-  const [items,setItems] = useState<Material[]>([])
+  const [items,setItems] = useState<Material[]>([])\n  const [movements,setMovements] = useState<Movement[]>([])
   const [loading,setLoading] = useState(true)
   const [saving,setSaving] = useState(false)
   const [message,setMessage] = useState('')
@@ -126,6 +126,15 @@ export default function MaterialsPage() {
           </form>
         </section>
       </div>
+
+      <section className="content-card module-card">
+        <div className="module-card-title"><div><span className="overline">MOVIMENTAÇÕES RECENTES</span><h2>Histórico de entradas e saídas</h2></div></div>
+        {loading ? <div className="module-empty">Carregando movimentações...</div> : movements.length===0 ? <div className="module-empty"><ArrowDownToLine size={22}/><strong>Nenhuma movimentação registrada.</strong><span>As entradas, saídas e baixas automáticas aparecerão aqui.</span></div> : (
+          <div className="table-scroll"><table className="module-table"><thead><tr><th>Data</th><th>Matéria-prima</th><th>Tipo</th><th>Quantidade</th><th>Custo/kg</th><th>Descrição</th></tr></thead><tbody>
+            {movements.map(movement=><tr key={movement.id}><td>{new Date(movement.movement_date+'T12:00:00').toLocaleDateString('pt-BR')}</td><td><strong>{movement.raw_materials?.name||'Matéria-prima'}</strong></td><td><span className={movement.movement_type==='entry'?'table-status ok':'table-status warning'}>{movement.movement_type==='entry'?'Entrada':'Saída'}</span></td><td>{number(Number(movement.quantity_kg))} kg</td><td>{money(Number(movement.unit_cost))}</td><td>{movement.description||'—'}</td></tr>)}
+          </tbody></table></div>
+        )}
+      </section>
 
       <section className="content-card module-card">
         <div className="module-card-title">
