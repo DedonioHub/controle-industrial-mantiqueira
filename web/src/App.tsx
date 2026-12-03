@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   ArrowUpRight,
@@ -585,7 +585,7 @@ function App() {
 
           {activePage === 'Visão geral' ? (
             <>
-              <section className="metric-grid">
+              <section className="metric-grid dashboard-metrics">
                 <article className="metric-card">
                   <div className="metric-heading"><span>Produção no período</span><div className="metric-icon gold"><Factory size={19} /></div></div>
                   <div className="metric-value">{formatNumber(metrics.tons, 2)} <small>ton</small></div>
