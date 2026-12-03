@@ -5,21 +5,19 @@ import {
   BarChart3,
   Bell,
   Boxes,
-  CheckCircle2,
   ChevronDown,
   CircleDollarSign,
   ClipboardList,
   Factory,
   Gauge,
   LayoutDashboard,
-  Leaf,
   LockKeyhole,
   LogOut,
   Mail,
   Package,
-  PackageOpen,
   RefreshCw,
   ShieldCheck,
+  Timer,
   Users,
   Wheat,
 } from 'lucide-react'
@@ -45,11 +43,12 @@ type NavItem = {
 }
 
 type Metrics = {
-  products: number
-  materials: number
   productions: number
   tons: number
   estimatedRevenue: number
+  downtimeHours: number
+  extruderTph: number | null
+  millTph: number | null
 }
 
 const navigation: NavItem[] = [
@@ -66,11 +65,12 @@ const navigation: NavItem[] = [
 const APP_URL = 'https://dedoniohub.github.io/controle-industrial-mantiqueira/'
 
 const emptyMetrics: Metrics = {
-  products: 0,
-  materials: 0,
   productions: 0,
   tons: 0,
   estimatedRevenue: 0,
+  downtimeHours: 0,
+  extruderTph: null,
+  millTph: null,
 }
 
 function formatNumber(value: number, digits = 0) {
@@ -93,6 +93,86 @@ function localDateString(date: Date) {
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
+}
+
+
+function BrandLogo({ compact = false }: { compact?: boolean }) {
+  return (
+    <svg className={compact ? 'brand-logo compact' : 'brand-logo'} viewBox="0 0 520 270" role="img" aria-label="Mantiqueira Pet">
+      <defs>
+        <linearGradient id="mantiqueira-gold" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0%" stopColor="#f6d36c" />
+          <stop offset="52%" stopColor="#d7aa37" />
+          <stop offset="100%" stopColor="#a8791b" />
+        </linearGradient>
+      </defs>
+      <g fill="none" stroke="url(#mantiqueira-gold)" strokeLinecap="round" strokeLinejoin="round">
+        <path strokeWidth="4.5" d="M18 142 L58 118 L84 119 L114 94 L142 100 L170 75 L194 82 L222 44 L245 38 L270 4 L291 23 L311 21 L337 49 L357 47 L382 72 L407 76 L438 105 L494 143" />
+        <path strokeWidth="3.5" d="M52 140 L132 112 L184 86 L222 67 L270 4 L289 61 L316 80 L349 91 L390 119 L462 145" />
+        <path strokeWidth="3" d="M96 141 L169 116 L213 91 L260 51 L284 79 L306 105 L350 124 L386 144" />
+        <path strokeWidth="2.3" d="M145 144 L210 119 L250 89 L271 60 L287 102 L326 141" />
+        <path strokeWidth="2" d="M190 140 L236 117 L269 91 L287 124 L311 147" />
+        <path strokeWidth="1.8" d="M285 27 L307 54 L323 68 L341 80 L361 91 L383 104 L407 114" />
+        <path strokeWidth="1.6" d="M272 28 L250 60 L228 83 L205 99 L184 112" />
+      </g>
+      <text x="260" y="210" textAnchor="middle" textLength="475" lengthAdjust="spacingAndGlyphs" fill="url(#mantiqueira-gold)" fontFamily="Georgia, 'Times New Roman', serif" fontSize="67" letterSpacing="1">MANTIQUEIRA</text>
+      <path d="M24 231 H356 M426 231 H500" fill="none" stroke="url(#mantiqueira-gold)" strokeWidth="1.7" />
+      <text x="396" y="262" textAnchor="middle" fill="url(#mantiqueira-gold)" fontFamily="'Brush Script MT', 'Segoe Script', cursive" fontStyle="italic" fontSize="53">Pet</text>
+    </svg>
+  )
+}
+
+function minutesFromClock(value: string | null) {
+  if (!value) return null
+  const [hours, minutes] = value.slice(0, 5).split(':').map(Number)
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null
+  return hours * 60 + minutes
+}
+
+function calculateDowntimeHours(rows: Array<{
+  production_date: string
+  start_time: string | null
+  end_time: string | null
+  stoppage_minutes: number
+}>) {
+  const days = new Map<string, { intervals: Array<[number, number]>; manualStops: number }>()
+  for (const row of rows) {
+    const day = days.get(row.production_date) || { intervals: [], manualStops: 0 }
+    const start = minutesFromClock(row.start_time)
+    let end = minutesFromClock(row.end_time)
+    if (start !== null && end !== null) {
+      if (end < start) end += 1440
+      const clippedStart = Math.max(start, 7 * 60)
+      const clippedEnd = Math.min(end, 23 * 60)
+      if (clippedEnd > clippedStart) day.intervals.push([clippedStart, clippedEnd])
+    }
+    day.manualStops += Math.max(0, Number(row.stoppage_minutes || 0))
+    days.set(row.production_date, day)
+  }
+
+  let totalStopped = 0
+  for (const day of days.values()) {
+    const intervals = day.intervals.sort((a, b) => a[0] - b[0])
+    let covered = 0
+    let currentStart: number | null = null
+    let currentEnd = 0
+    for (const [start, end] of intervals) {
+      if (currentStart === null) {
+        currentStart = start
+        currentEnd = end
+      } else if (start <= currentEnd) {
+        currentEnd = Math.max(currentEnd, end)
+      } else {
+        covered += currentEnd - currentStart
+        currentStart = start
+        currentEnd = end
+      }
+    }
+    if (currentStart !== null) covered += currentEnd - currentStart
+    const activeMinutes = Math.max(0, covered - day.manualStops)
+    totalStopped += Math.max(0, 16 * 60 - activeMinutes)
+  }
+  return totalStopped / 60
 }
 
 function LoginScreen({ accessMessage }: { accessMessage?: string }) {
@@ -158,13 +238,7 @@ function LoginScreen({ accessMessage }: { accessMessage?: string }) {
   return (
     <main className="login-shell">
       <section className="login-story">
-        <div className="brand-lockup">
-          <div className="brand-symbol"><Leaf size={27} strokeWidth={2.2} /></div>
-          <div>
-            <strong>MANTIQUEIRA</strong>
-            <span>PET · GESTÃO INDUSTRIAL</span>
-          </div>
-        </div>
+        <div className="brand-lockup"><BrandLogo /></div>
         <div className="login-message">
           <span className="overline">CONTROLE · EFICIÊNCIA · RESULTADO</span>
           <h1>A indústria em sintonia com a gestão.</h1>
@@ -280,25 +354,44 @@ function App() {
       monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
       const weekStart = localDateString(monday)
 
-      const [productsResult, materialsResult, productionResult] = await Promise.all([
-        supabase.from('products').select('id', { count: 'exact', head: true }).eq('active', true),
-        supabase.from('raw_materials').select('id', { count: 'exact', head: true }).eq('active', true),
-        supabase.from('production_records')
-          .select('total_kg, estimated_revenue')
-          .gte('production_date', weekStart),
-      ])
-
-      if (productsResult.error) throw productsResult.error
-      if (materialsResult.error) throw materialsResult.error
+      const productionResult = await supabase.from('production_records')
+        .select('id,production_date,start_time,end_time,total_minutes,stoppage_minutes,total_kg,estimated_revenue,milling_tons_per_hour')
+        .gte('production_date', weekStart)
       if (productionResult.error) throw productionResult.error
 
       const rows = productionResult.data || []
+      const ids = rows.map(item => item.id)
+      const periodResult = ids.length
+        ? await supabase.from('production_periods').select('production_id,duration_minutes,total_kg').in('production_id', ids)
+        : { data: [], error: null }
+      if (periodResult.error) throw periodResult.error
+
+      const periodRows = periodResult.data || []
+      const recordsWithPeriods = new Set(periodRows.map(item => item.production_id))
+      let extruderTons = periodRows.reduce((sum, item) => sum + Number(item.total_kg || 0) / 1000, 0)
+      let extruderHours = periodRows.reduce((sum, item) => sum + Number(item.duration_minutes || 0) / 60, 0)
+      for (const item of rows) {
+        if (recordsWithPeriods.has(item.id)) continue
+        const minutes = Math.max(0, Number(item.total_minutes || 0) - Number(item.stoppage_minutes || 0))
+        if (minutes > 0) {
+          extruderTons += Number(item.total_kg || 0) / 1000
+          extruderHours += minutes / 60
+        }
+      }
+
+      const millRows = rows.filter(item => Number(item.milling_tons_per_hour || 0) > 0)
+      const millWeight = millRows.reduce((sum, item) => sum + Math.max(1, Number(item.total_minutes || 0) - Number(item.stoppage_minutes || 0)), 0)
+      const millTph = millWeight > 0
+        ? millRows.reduce((sum, item) => sum + Number(item.milling_tons_per_hour) * Math.max(1, Number(item.total_minutes || 0) - Number(item.stoppage_minutes || 0)), 0) / millWeight
+        : null
+
       setMetrics({
-        products: productsResult.count || 0,
-        materials: materialsResult.count || 0,
         productions: rows.length,
         tons: rows.reduce((sum, item) => sum + Number(item.total_kg || 0), 0) / 1000,
         estimatedRevenue: rows.reduce((sum, item) => sum + Number(item.estimated_revenue || 0), 0),
+        downtimeHours: calculateDowntimeHours(rows),
+        extruderTph: extruderHours > 0 ? extruderTons / extruderHours : null,
+        millTph,
       })
     } catch (error) {
       console.error('Erro ao carregar indicadores:', error)
@@ -319,7 +412,7 @@ function App() {
   }
 
   if (checking) {
-    return <div className="loading-screen"><div className="brand-symbol"><Leaf size={25} /></div><RefreshCw className="spin" size={20} /><span>Conectando ao Mantiqueira Industrial...</span></div>
+    return <div className="loading-screen"><BrandLogo compact /><RefreshCw className="spin" size={20} /><span>Conectando ao Mantiqueira Industrial...</span></div>
   }
 
   if (!session || !profile) return <LoginScreen accessMessage={accessMessage} />
@@ -343,10 +436,7 @@ function App() {
   return (
     <div className="app-layout">
       <aside className="sidebar">
-        <div className="sidebar-brand">
-          <div className="brand-symbol small"><Leaf size={21} /></div>
-          <div className="brand-name"><strong>MANTIQUEIRA</strong><span>INDUSTRIAL</span></div>
-        </div>
+        <div className="sidebar-brand"><BrandLogo compact /></div>
         <div className="workspace-label">PAINEL DA EMPRESA</div>
         <nav className="navigation">
           {['GESTÃO', 'OPERAÇÃO', 'CADASTROS', 'ADMINISTRAÇÃO'].map((section) => (
@@ -404,7 +494,7 @@ function App() {
             <>
               <section className="metric-grid">
                 <article className="metric-card">
-                  <div className="metric-heading"><span>Produção na semana</span><div className="metric-icon green"><Gauge size={19} /></div></div>
+                  <div className="metric-heading"><span>Produção na semana</span><div className="metric-icon gold"><Factory size={19} /></div></div>
                   <div className="metric-value">{formatNumber(metrics.tons, 2)} <small>ton</small></div>
                   <div className="metric-foot"><span className="foot-neutral">Desde segunda-feira</span></div>
                 </article>
@@ -414,14 +504,19 @@ function App() {
                   <div className="metric-foot"><span className="foot-neutral">Produções nesta semana</span></div>
                 </article>
                 <article className="metric-card">
-                  <div className="metric-heading"><span>Produtos ativos</span><div className="metric-icon amber"><PackageOpen size={19} /></div></div>
-                  <div className="metric-value">{formatNumber(metrics.products)} <small>itens</small></div>
-                  <div className="metric-foot"><span className="foot-neutral">Cadastrados no sistema</span></div>
+                  <div className="metric-heading"><span>Horas paradas</span><div className="metric-icon amber"><Timer size={19} /></div></div>
+                  <div className="metric-value">{formatNumber(metrics.downtimeHours, 1)} <small>h</small></div>
+                  <div className="metric-foot"><span className="foot-neutral">Expediente considerado: 07:00 às 23:00</span></div>
                 </article>
                 <article className="metric-card">
-                  <div className="metric-heading"><span>Matérias-primas</span><div className="metric-icon violet"><Wheat size={19} /></div></div>
-                  <div className="metric-value">{formatNumber(metrics.materials)} <small>itens</small></div>
-                  <div className="metric-foot"><span className="foot-neutral">Cadastradas no estoque</span></div>
+                  <div className="metric-heading"><span>Média da extrusora</span><div className="metric-icon gold"><Gauge size={19} /></div></div>
+                  <div className="metric-value">{metrics.extruderTph === null ? '—' : formatNumber(metrics.extruderTph, 2)} <small>ton/h</small></div>
+                  <div className="metric-foot"><span className="foot-neutral">Média ponderada dos períodos</span></div>
+                </article>
+                <article className="metric-card">
+                  <div className="metric-heading"><span>Média do moinho</span><div className="metric-icon violet"><Wheat size={19} /></div></div>
+                  <div className="metric-value">{metrics.millTph === null ? '—' : formatNumber(metrics.millTph, 2)} <small>ton/h</small></div>
+                  <div className="metric-foot"><span className="foot-neutral">Medições informadas nos turnos</span></div>
                 </article>
               </section>
 
@@ -449,11 +544,7 @@ function App() {
                 </article>
               </section>
 
-              <section className="bottom-grid">
-                <article className="content-card info-card">
-                  <div className="info-mark"><CheckCircle2 size={19} /></div>
-                  <div><strong>Ambiente configurado</strong><p>O banco de dados está conectado na região de São Paulo. Os próximos módulos serão liberados gradualmente.</p></div>
-                </article>
+              <section className="bottom-grid single">
                 <article className="content-card revenue-card">
                   <div className="revenue-top"><span>Faturamento potencial registrado na semana</span><CircleDollarSign size={19} /></div>
                   <strong>{formatCurrency(metrics.estimatedRevenue)}</strong>
