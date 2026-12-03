@@ -111,7 +111,10 @@ function LoginScreen({ accessMessage }: { accessMessage?: string }) {
         const { error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: fullName.trim() } },
+          options: {
+            data: { full_name: fullName.trim() },
+            emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).toString(),
+          },
         })
         if (error) throw error
         setMessage('Cadastro criado. Confirme o e-mail enviado. Depois informe aqui o endereço usado para que eu libere seu acesso de administrador.')
@@ -138,7 +141,7 @@ function LoginScreen({ accessMessage }: { accessMessage?: string }) {
     setMessage('')
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: window.location.origin,
+        redirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).toString(),
       })
       if (error) throw error
       setResetSent(true)
