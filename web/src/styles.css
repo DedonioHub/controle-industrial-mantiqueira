@@ -271,3 +271,102 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .period-switch button.selected { background:#2b4530; border-color:rgba(131,189,105,.3); color:#c5e6b5; }
 .period-switch button.period-refresh { display:inline-flex; align-items:center; gap:7px; margin-left:auto; background:#1b2820; }
 .report-range { margin:12px 0 0; color:#7d8d82; font-size:10px; }
+
+
+/* Mantiqueira Pet identity: black, graphite and metallic gold */
+:root {
+  color: #f2eee2;
+  background: #090909;
+  --bg: #090909;
+  --panel: #171615;
+  --panel-soft: #22201d;
+  --border: rgba(220, 178, 72, .18);
+  --muted: #a79d85;
+  --text: #f2eee2;
+  --green: #e1b84d;
+  --green-deep: #8f6a1c;
+}
+.login-shell { background: #11100e; color: #f2eee2; }
+.login-story { background: radial-gradient(circle at 18% 72%, rgba(219, 174, 58, .12), transparent 34%), linear-gradient(145deg, #171513, #070707 78%); }
+.login-form-wrap { background: #11100e; }
+.login-card h2 { color: #f3ead4; }
+.form-label { color: #d3c8ac; }
+.input-wrap { border-color: #51452e; background: #1b1915; color: #c9b578; }
+.input-wrap input { color: #f0eadb; }
+.input-wrap input::placeholder { color: #867c68; }
+.input-wrap:focus-within { border-color: #d9ad3c; box-shadow: 0 0 0 3px rgba(217, 173, 60, .13); }
+.login-icon { background: rgba(217, 173, 60, .15); color: #e4bd57; }
+.text-button { color: #d9b34a; }
+.login-security { color: #bba568; border-color: rgba(220, 178, 72, .2); }
+.login-closed { color: #8b836f; }
+.brand-logo { display: block; width: min(100%, 490px); height: auto; overflow: visible; }
+.brand-logo.compact { width: 190px; max-height: 96px; }
+.sidebar { background: #0b0b0a; }
+.sidebar-brand { min-height: 92px; justify-content: flex-start; }
+.brand-symbol { background: linear-gradient(145deg, #f1d36e, #b78a28); color: #15110a; box-shadow: 0 8px 26px rgba(190, 146, 42, .12); }
+.brand-symbol.small { background: transparent; box-shadow: none; }
+.overline { color: #d8b14a; }
+.login-message h1 { color: #f5ecd8; }
+.login-message p { color: #b6ad99; }
+.login-footer span { color: #e0b747; }
+.primary-button { background: linear-gradient(135deg, #f0d276, #c99b31); color: #17120a; }
+.primary-button:hover { background: linear-gradient(135deg, #f6df91, #dbad42); }
+.secondary-button { border-color: rgba(220, 178, 72, .2); color: #e7d5a2; background: #211e18; }
+.secondary-button:hover { background: #30291b; border-color: rgba(230, 185, 68, .46); }
+.nav-link.active { background: rgba(215, 170, 54, .12); border-color: rgba(215, 170, 54, .25); color: #f2d47a; }
+.nav-link.active svg, .secure-note svg { color: #e3b94d; }
+.nav-link:hover { background: rgba(215, 170, 54, .07); color: #f2e8ce; }
+.metric-card, .content-card { background: linear-gradient(145deg, #1a1916, #131311); }
+.metric-icon.green, .quick-icon.green,
+.metric-icon.amber, .quick-icon.amber,
+.metric-icon.gold, .quick-icon.gold { background: rgba(220, 178, 72, .13); color: #e2bb55; }
+.metric-icon.blue, .quick-icon.blue { background: rgba(105, 145, 165, .13); color: #9bc4d3; }
+.metric-icon.violet { background: rgba(145, 126, 177, .13); color: #bdabd9; }
+.metric-value { color: #f3ead7; }
+.metric-value small, .foot-neutral { color: #a39a86; }
+.card-heading h2, .module-card-title h2 { color: #f0e7d2; }
+.empty-icon, .coming-icon { background: rgba(220, 178, 72, .12); color: #e5be59; }
+.empty-dashboard strong, .quick-list strong { color: #e9dfc9; }
+.quick-list button:hover strong { color: #f1d176; }
+.card-footer strong, .revenue-card > strong { color: #efcf70; }
+.revenue-top svg, .module-empty svg { color: #e0b74e; }
+.module-stat { background: #191815; }
+.module-stat strong { color: #f1e9d7; }
+.module-card-title h2 { color: #eee4ce; }
+.module-icon.green, .module-icon.amber, .module-icon.gold { background: rgba(220, 178, 72, .13); color: #e0b74e; }
+.module-form label { color: #c8bea7; }
+.module-form input, .module-form select, .module-form textarea { border-color: #49402c; background: #151411; color: #f0e8d8; }
+.module-form input:focus, .module-form select:focus, .module-form textarea:focus { border-color: #d9ad3c; box-shadow: 0 0 0 3px rgba(217, 173, 60, .12); }
+.module-form input::placeholder, .module-form textarea::placeholder { color: #827966; }
+.module-table th { background: #242018; color: #bca86e; }
+.module-table td { color: #c7bdab; }
+.module-table td strong { color: #f0e7d7; }
+.table-status.ok { background: rgba(220, 178, 72, .12); color: #e3c36d; }
+.table-status.warning { background: rgba(204, 137, 67, .14); color: #e4ae70; }
+.module-message { border-color: rgba(220, 178, 72, .26); background: rgba(220, 178, 72, .08); color: #e8d59d; }
+.formula-editor-heading { color: #eee2c4; border-color: var(--border); }
+.formula-editor-heading span, .period-duration { color: #b8aa88; }
+.small-action { background: #252116; color: #dacb9e; border-color: rgba(220, 178, 72, .2); }
+.small-action:hover { background: #342c1b; color: #f4e2ad; }
+.small-action.danger-text, .icon-button.danger-button { color: #e09a88; }
+.production-preview { background: #211e17; color: #c0b596; }
+.production-preview strong { color: #f0ce70; }
+.period-switch button { background: #151411; color: #c3b99f; border-color: var(--border); }
+.period-switch button.selected { background: rgba(220, 178, 72, .16); border-color: rgba(220, 178, 72, .35); color: #f1d276; }
+.period-switch button.period-refresh { background: #211e17; }
+.field-hint { color: #a99e84; font-size: 9px; font-weight: 400; line-height: 1.5; }
+.bottom-grid.single { grid-template-columns: 1fr; }
+.module-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.metric-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1180px) {
+  .metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1120px) {
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 800px) {
+  .brand-logo.compact { width: 54px; max-height: 52px; }
+}
+@media (max-width: 650px) {
+  .module-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
