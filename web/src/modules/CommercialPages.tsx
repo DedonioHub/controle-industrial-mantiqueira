@@ -23,7 +23,7 @@ type Product = {id:string;name:string;brand:string;bag_weight_kg:number;sale_pri
 type FinishedStock = {product_id:string;quantity_bags:number}
 type OrderItem = {id:string;order_id:string;product_id:string;quantity_bags:number;unit_price:number;line_total?:number;products?:Product|null}
 type Order = {
-  id:string;order_number:number;client_id:string;seller_id:string|null;order_date:string;expected_delivery_date:string|null
+  id:string;order_number:number;client_id:string;seller_id:string|null;order_date:string;expected_delivery_date:string|null;delivered_at?:string|null
   payment_method:string;payment_installments:number;first_due_date:string|null;payment_details:string;payment_mix:any[]
   status:string;notes:string;total_amount:number;created_at:string;updated_at:string
   items?:OrderItem[]
@@ -310,13 +310,14 @@ export function OrdersPage() {
     setLoading(true)
     const [orderResult,clientResult,sellerResult,productResult,stockResult,itemResult]=await Promise.all([
       db.from('commercial_orders').select('*').order('order_date',{ascending:false}).order('created_at',{ascending:false}).limit(500),
-      db.from('clients').select('*').eq('active',true).order('name'),
-      db.from('sellers').select('*').eq('active',true).order('full_name'),
-      db.from('products').select('*').eq('active',true).order('name'),
+      db.from('clients').select('*').order('name'),
+      db.from('sellers').select('*').order('full_name'),
+      db.from('products').select('*').order('name'),
       db.from('finished_goods_stock').select('product_id,quantity_bags'),
       db.from('commercial_order_items').select('*'),
+      db.from('commercial_order_status_history').select('order_id,new_status,changed_at').eq('new_status','entregue'),
     ])
-    const error=orderResult.error||clientResult.error||sellerResult.error||productResult.error||stockResult.error||itemResult.error
+    const error=orderResult.error||clientResult.error||sellerResult.error||productResult.error||stockResult.error||itemResult.error||statusHistoryResult.error
     if(error)setMessage(error.message)
     else {
       const itemsByOrder=new Map<string,OrderItem[]>()
@@ -324,7 +325,9 @@ export function OrdersPage() {
         const list=itemsByOrder.get(item.order_id)||[]
         list.push(item as OrderItem);itemsByOrder.set(item.order_id,list)
       }
-      setOrders((orderResult.data||[]).map((row:Order)=>({...row,items:itemsByOrder.get(row.id)||[]})))
+      const deliveredAtByOrder=new Map<string,string>()
+      for(const history of statusHistoryResult.data||[])deliveredAtByOrder.set(history.order_id,history.changed_at)
+      setOrders((orderResult.data||[]).map((row:Order)=>({...row,delivered_at:deliveredAtByOrder.get(row.id)||null,items:itemsByOrder.get(row.id)||[]})))
       setClients(clientResult.data||[]);setSellers(sellerResult.data||[]);setProducts(productResult.data||[]);setFinishedStock(stockResult.data||[])
       setMessage('')
     }
@@ -449,8 +452,8 @@ export function OrdersPage() {
       <div className="module-card-title"><div><span className="overline">{editingId?'EDIÇÃO':'NOVO LANÇAMENTO'}</span><h2>{editingId?'Editar pedido':'Cadastrar pedido'}</h2></div><button className="icon-button" type="button" onClick={resetForm} aria-label="Fechar formulário"><X size={17}/></button></div>
       <form className="commercial-form" onSubmit={saveOrder}>
         <div className="commercial-form-grid">
-          <label className="span-2">Cliente<select value={clientId} onChange={e=>setClientId(e.target.value)} required><option value="">Selecione o cliente</option>{clients.map(item=><option key={item.id} value={item.id}>{item.trade_name||item.name}</option>)}</select></label>
-          <label>Vendedor<select value={sellerId} onChange={e=>setSellerId(e.target.value)}><option value="">Sem vendedor vinculado</option>{sellers.map(item=><option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
+          <label className="span-2">Cliente<select value={clientId} onChange={e=>setClientId(e.target.value)} required><option value="">Selecione o cliente</option>{clients.filter(item=>item.active).map(item=><option key={item.id} value={item.id}>{item.trade_name||item.name}</option>)}</select></label>
+          <label>Vendedor<select value={sellerId} onChange={e=>setSellerId(e.target.value)}><option value="">Sem vendedor vinculado</option>{sellers.filter(item=>item.active).map(item=><option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
           <label>Data do pedido<input type="date" value={orderDate} onChange={e=>setOrderDate(e.target.value)} required/></label>
           <label>Previsão de entrega<input type="date" value={expectedDate} onChange={e=>setExpectedDate(e.target.value)}/></label>
         </div>
@@ -460,7 +463,7 @@ export function OrdersPage() {
           {items.map((item,index)=>{
             const stock=stockFor(item.product_id)
             return <div className="order-item-edit-row" key={index}>
-              <label>Produto<select value={item.product_id} onChange={e=>changeProduct(index,e.target.value)} required><option value="">Selecione o produto</option>{products.map(product=><option key={product.id} value={product.id}>{product.brand} · {product.name}</option>)}</select></label>
+              <label>Produto<select value={item.product_id} onChange={e=>changeProduct(index,e.target.value)} required><option value="">Selecione o produto</option>{products.filter(product=>product.active||product.id===item.product_id).map(product=><option key={product.id} value={product.id}>{product.brand} · {product.name}{product.active?'':' · Arquivado'}</option>)}</select></label>
               <label>Quantidade (sacos)<input type="number" min="1" step="1" value={item.quantity_bags} onChange={e=>setItem(index,'quantity_bags',e.target.value)} required/></label>
               <label>Preço por saco<input type="number" min="0" step="0.01" value={item.unit_price} onChange={e=>setItem(index,'unit_price',e.target.value)} required/></label>
               <div className="order-item-stock"><small>Disponível</small><strong>{item.product_id?number(stock)+' sacos':'—'}</strong></div>
@@ -526,8 +529,8 @@ export function OrdersPage() {
           })}
         </div>
       ):(
-        <div className="table-scroll"><table className="module-table commercial-table"><thead><tr><th>Pedido</th><th>Data</th><th>Cliente</th><th>Vendedor</th><th>Produtos / unidades</th><th>Pagamento</th><th>Valor</th><th>Etapa</th><th>Última atualização</th><th>Ações</th></tr></thead><tbody>
-          {deliveredOrders.map(order=><tr key={order.id}><td><strong>#{String(order.order_number).padStart(5,'0')}</strong></td><td>{dateLabel(order.order_date)}</td><td>{clients.find(item=>item.id===order.client_id)?.trade_name||clients.find(item=>item.id===order.client_id)?.name||'Cliente'}</td><td>{sellers.find(item=>item.id===order.seller_id)?.full_name||'—'}</td><td>{(order.items||[]).map(item=><div key={item.id}>{number(item.quantity_bags)} × {products.find(p=>p.id===item.product_id)?.name||'Produto'}</div>)}</td><td>{paymentLabels[order.payment_method]}</td><td>{money(order.total_amount)}</td><td><span className="table-status ok">Entregue</span></td><td>{dateTimeLabel(order.updated_at)}</td><td><div className="table-actions"><button className="small-action" type="button" onClick={()=>editOrder(order)}><Edit3 size={14}/> Editar</button><button className="icon-button danger-button" type="button" onClick={()=>void deleteOrder(order)} disabled={saving}><Trash2 size={14}/></button></div></td></tr>)}
+        <div className="table-scroll"><table className="module-table commercial-table"><thead><tr><th>Pedido</th><th>Data</th><th>Cliente</th><th>Vendedor</th><th>Produtos / unidades</th><th>Pagamento</th><th>Valor</th><th>Etapa</th><th>Data de entrega</th><th>Ações</th></tr></thead><tbody>
+          {deliveredOrders.map(order=><tr key={order.id}><td><strong>#{String(order.order_number).padStart(5,'0')}</strong></td><td>{dateLabel(order.order_date)}</td><td>{clients.find(item=>item.id===order.client_id)?.trade_name||clients.find(item=>item.id===order.client_id)?.name||'Cliente'}</td><td>{sellers.find(item=>item.id===order.seller_id)?.full_name||'—'}</td><td>{(order.items||[]).map(item=><div key={item.id}>{number(item.quantity_bags)} × {products.find(p=>p.id===item.product_id)?.name||'Produto'}</div>)}</td><td>{paymentLabels[order.payment_method]}</td><td>{money(order.total_amount)}</td><td><span className="table-status ok">Entregue</span></td><td>{order.delivered_at?dateTimeLabel(order.delivered_at):dateLabel(order.updated_at)}</td><td><div className="table-actions"><button className="small-action" type="button" onClick={()=>editOrder(order)}><Edit3 size={14}/> Editar</button><button className="icon-button danger-button" type="button" onClick={()=>void deleteOrder(order)} disabled={saving}><Trash2 size={14}/></button></div></td></tr>)}
           {deliveredOrders.length===0&&<tr><td colSpan={10}>Nenhum pedido entregue neste intervalo.</td></tr>}
         </tbody></table></div>
       )}
