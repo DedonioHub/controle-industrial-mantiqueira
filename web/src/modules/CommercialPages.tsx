@@ -308,7 +308,7 @@ export function OrdersPage() {
 
   async function load() {
     setLoading(true)
-    const [orderResult,clientResult,sellerResult,productResult,stockResult,itemResult]=await Promise.all([
+    const [orderResult,clientResult,sellerResult,productResult,stockResult,itemResult,statusHistoryResult]=await Promise.all([
       db.from('commercial_orders').select('*').order('order_date',{ascending:false}).order('created_at',{ascending:false}).limit(500),
       db.from('clients').select('*').order('name'),
       db.from('sellers').select('*').order('full_name'),
