@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   BarChart3,
   Bell,
+  Building2,
   Boxes,
   ChevronDown,
   ChevronLeft,
@@ -18,6 +19,8 @@ import {
   Mail,
   Package,
   RefreshCw,
+  ShoppingCart,
+  UserRound,
   ShieldCheck,
   Timer,
   Users,
@@ -30,6 +33,7 @@ import MaterialsPage from './modules/MaterialsPage'
 import ProductsPage from './modules/ProductsPage'
 import ProductionPage from './modules/ProductionPage'
 import StockPanel from './modules/StockPanel'
+import { ClientsPage, OrdersPage, SellersPage } from './modules/CommercialPages'
 import { FinancePage, ReportsPage } from './modules/FinanceReportsPage'
 
 type Profile = {
@@ -87,6 +91,9 @@ const navigation: NavItem[] = [
   { label: 'Produtos e fórmulas', icon: Package, section: 'CADASTROS' },
   { label: 'Financeiro', icon: CircleDollarSign, section: 'GESTÃO' },
   { label: 'Relatórios', icon: BarChart3, section: 'GESTÃO' },
+  { label: 'Pedidos', icon: ShoppingCart, section: 'COMERCIAL' },
+  { label: 'Clientes', icon: Building2, section: 'COMERCIAL' },
+  { label: 'Vendedores', icon: UserRound, section: 'COMERCIAL' },
   { label: 'Equipe', icon: Users, section: 'ADMINISTRAÇÃO' },
 ]
 
@@ -521,6 +528,9 @@ function App() {
     'Produtos e fórmulas': 'Cadastre produtos, embalagens, preços e composição das fórmulas.',
     'Financeiro': 'Acompanhe custos, receitas e resultados da operação.',
     'Relatórios': 'Consulte os indicadores e a evolução da fábrica.',
+    'Pedidos': 'Acompanhe propostas e pedidos em um quadro por etapa, vendedor e data.',
+    'Clientes': 'Cadastre e consulte os dados completos dos clientes.',
+    'Vendedores': 'Gerencie os vendedores e seus dados comerciais.',
     'Equipe': 'A administração e as permissões dos funcionários serão configuradas aqui.',
   }
   const pageDescription = pageDescriptions[activePage] || 'Módulo do sistema.'
@@ -534,7 +544,7 @@ function App() {
         <div className="sidebar-brand"><BrandLogo compact /></div>
         <div className="workspace-label">PAINEL DA EMPRESA</div>
         <nav className="navigation">
-          {['GESTÃO', 'OPERAÇÃO', 'CADASTROS', 'ADMINISTRAÇÃO'].map((section) => (
+          {['GESTÃO', 'OPERAÇÃO', 'CADASTROS', 'COMERCIAL', 'ADMINISTRAÇÃO'].map((section) => (
             <div className="nav-section" key={section}>
               <span className="nav-heading">{section}</span>
               {navigation.filter((item) => item.section === section).map((item) => {
@@ -695,6 +705,12 @@ function App() {
             <FinancePage />
           ) : activePage === 'Relatórios' ? (
             <ReportsPage />
+          ) : activePage === 'Pedidos' ? (
+            <OrdersPage />
+          ) : activePage === 'Clientes' ? (
+            <ClientsPage />
+          ) : activePage === 'Vendedores' ? (
+            <SellersPage />
           ) : (
             <section className="content-card coming-soon">
               <div className="coming-icon"><PageIcon size={27} /></div>
