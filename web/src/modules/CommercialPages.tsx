@@ -21,7 +21,7 @@ type Seller = {
 }
 type Product = {id:string;name:string;brand:string;bag_weight_kg:number;sale_price:number;active:boolean}
 type FinishedStock = {product_id:string;quantity_bags:number}
-type OrderItem = {id:string;order_id:string;product_id:string;quantity_bags:number;unit_price:number;products?:Product|null}
+type OrderItem = {id:string;order_id:string;product_id:string;quantity_bags:number;unit_price:number;line_total?:number;products?:Product|null}
 type Order = {
   id:string;order_number:number;client_id:string;seller_id:string|null;order_date:string;expected_delivery_date:string|null
   payment_method:string;payment_installments:number;first_due_date:string|null;payment_details:string;payment_mix:any[]
@@ -41,7 +41,6 @@ const statusColumns=[
   {value:'faturado',label:'Faturado',color:'invoiced'},
   {value:'a_caminho',label:'À caminho',color:'shipping'},
 ]
-const statusLabels:Record<string,string>={na_fila:'Na fila',producao:'Produção',faturado:'Faturado',a_caminho:'À caminho',entregue:'Entregue'}
 const paymentLabels:Record<string,string>={boleto:'Boleto',pix:'Pix',dinheiro:'Dinheiro',cartao_debito:'Cartão débito',cartao_credito:'Cartão crédito',misto:'Misto'}
 const paymentOptions=[
   {value:'boleto',label:'Boleto'},{value:'pix',label:'Pix'},{value:'dinheiro',label:'Dinheiro'},
