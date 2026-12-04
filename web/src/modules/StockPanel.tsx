@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, RefreshCw, Trash2, Wheat } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import FinishedGoodsPanel from './FinishedGoodsPanel'
 
 type Material = {
   id:string
@@ -113,7 +114,7 @@ export default function StockPanel({showActions=true}:{showActions?:boolean}) {
   const inventoryKg=activeItems.reduce((sum,item)=>sum+Number(item.stock_kg),0)
   const lowStock=activeItems.filter(item=>Number(item.stock_kg)<=Number(item.minimum_stock_kg)).length
 
-  return <section className="content-card module-card stock-panel">
+  return <div className="module-stack"><section className="content-card module-card stock-panel">
     <div className="module-card-title">
       <div><span className="overline">SALDOS ATUAIS</span><h2>Estoque de matérias-primas</h2></div>
       <div className="form-actions-right">
@@ -170,5 +171,5 @@ export default function StockPanel({showActions=true}:{showActions?:boolean}) {
     )}
     <p className="stock-forecast-caption">A previsão usa as saídas registradas nos últimos 30 dias e divide pelos dias com produção registrados nesse período. Passe o cursor sobre a estimativa para ver a memória do cálculo.</p>
     {message&&<div className="module-message">{message}</div>}
-  </section>
+  </section><FinishedGoodsPanel /></div>
 }
