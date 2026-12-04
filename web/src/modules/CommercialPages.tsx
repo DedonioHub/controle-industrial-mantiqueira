@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Archive, ArrowLeft, ArrowRight, Building2, CalendarDays, Check, ChevronDown, ClipboardList, Edit3, Mail, Package, Plus, RefreshCw, Save, Search, Store, Trash2, Truck, UserRound, Users, X } from 'lucide-react'
+import { Archive, ArrowRight, Building2, Check, ClipboardList, Edit3, Plus, RefreshCw, Save, Search, Trash2, UserRound, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 const db=supabase as any
