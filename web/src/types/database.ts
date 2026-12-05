@@ -413,6 +413,18 @@ export type Database = {
         }
         Returns: string
       }
+      save_product_with_formula_v2: {
+        Args: {
+          p_bag_weight_kg: number
+          p_brand: string
+          p_commission_rate: number
+          p_formula: Json
+          p_name: string
+          p_product_id: string | null
+          p_sale_price: number
+        }
+        Returns: string
+      }
       save_product_with_formula: {
         Args: {
           p_bag_weight_kg: number
