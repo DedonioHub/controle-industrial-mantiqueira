@@ -1,0 +1,135 @@
+CREATE OR REPLACE FUNCTION public.save_commercial_order_v2(p_order_id uuid, p_client_id uuid, p_seller_id uuid, p_order_date date, p_expected_delivery_date date, p_payment_method text, p_payment_installments integer, p_first_due_date date, p_payment_details text, p_payment_mix jsonb, p_notes text, p_items jsonb, p_installments jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_order_id uuid;
+  v_status text;
+  v_item jsonb;
+  v_product_id uuid;
+  v_qty integer;
+  v_price numeric;
+  v_commission numeric;
+  v_total numeric:=0;
+  v_stock numeric;
+  v_record record;
+  v_installment jsonb;
+  v_installment_total numeric:=0;
+  v_installment_count integer:=0;
+begin
+  if not (select private.is_active_admin()) then raise exception 'Acesso administrativo necessário.'; end if;
+  if not exists(select 1 from public.clients where id=p_client_id and active) then raise exception 'Selecione um cliente ativo.'; end if;
+  if p_seller_id is not null and not exists(select 1 from public.sellers where id=p_seller_id and active) then raise exception 'Selecione um vendedor ativo.'; end if;
+  if p_payment_method not in ('boleto','pix','dinheiro','cartao_debito','cartao_credito','misto') then raise exception 'Forma de pagamento inválida.'; end if;
+  if coalesce(p_payment_installments,1)<1 then raise exception 'Número de parcelas inválido.'; end if;
+  if jsonb_typeof(coalesce(p_items,'[]'::jsonb))<>'array' or jsonb_array_length(coalesce(p_items,'[]'::jsonb))=0 then raise exception 'Inclua ao menos um produto no pedido.'; end if;
+  if jsonb_typeof(coalesce(p_installments,'[]'::jsonb))<>'array' or jsonb_array_length(coalesce(p_installments,'[]'::jsonb))=0 then
+    raise exception 'Informe as parcelas e seus vencimentos.';
+  end if;
+
+  if p_order_id is null then
+    insert into public.commercial_orders(
+      client_id,seller_id,order_date,expected_delivery_date,payment_method,payment_installments,
+      first_due_date,payment_details,payment_mix,notes,created_by
+    ) values (
+      p_client_id,p_seller_id,coalesce(p_order_date,current_date),p_expected_delivery_date,p_payment_method,
+      coalesce(p_payment_installments,1),p_first_due_date,coalesce(p_payment_details,''),coalesce(p_payment_mix,'[]'::jsonb),
+      coalesce(p_notes,''),(select auth.uid())
+    ) returning id into v_order_id;
+    v_status:='na_fila';
+    insert into public.commercial_order_status_history(order_id,old_status,new_status,changed_by,notes)
+    values(v_order_id,null,v_status,(select auth.uid()),'Pedido criado');
+  else
+    select status into v_status from public.commercial_orders where id=p_order_id for update;
+    if not found then raise exception 'Pedido não encontrado.'; end if;
+    if exists(select 1 from public.commercial_order_installments where order_id=p_order_id and received_at is not null) then
+      raise exception 'Este pedido possui parcelas recebidas. Desfaça os recebimentos no Faturamento antes de editar o pedido.';
+    end if;
+
+    -- Restore an existing invoiced order before rebuilding its lines.
+    for v_record in
+      select product_id,sum(quantity_bags)::numeric as quantity_bags
+      from public.finished_goods_movements
+      where order_id=p_order_id and movement_type='order_out'
+      group by product_id
+      for update
+    loop
+      update public.finished_goods_stock
+      set quantity_bags=quantity_bags+v_record.quantity_bags,updated_at=now()
+      where product_id=v_record.product_id;
+    end loop;
+    delete from public.finished_goods_movements
+    where order_id=p_order_id and movement_type='order_out';
+
+    update public.commercial_orders set
+      client_id=p_client_id,seller_id=p_seller_id,order_date=coalesce(p_order_date,current_date),
+      expected_delivery_date=p_expected_delivery_date,payment_method=p_payment_method,
+      payment_installments=coalesce(p_payment_installments,1),first_due_date=p_first_due_date,
+      payment_details=coalesce(p_payment_details,''),payment_mix=coalesce(p_payment_mix,'[]'::jsonb),
+      notes=coalesce(p_notes,''),updated_at=now()
+    where id=p_order_id;
+    v_order_id:=p_order_id;
+  end if;
+
+  delete from public.commercial_order_items where order_id=v_order_id;
+  for v_item in select value from jsonb_array_elements(p_items)
+  loop
+    v_product_id:=(v_item->>'product_id')::uuid;
+    v_qty:=(v_item->>'quantity_bags')::integer;
+    v_price:=(v_item->>'unit_price')::numeric;
+    if v_qty<=0 or v_price<0 then raise exception 'Quantidade ou preço inválido.'; end if;
+    select commission_rate into v_commission from public.products where id=v_product_id and active for share;
+    if not found then raise exception 'Há um produto inativo ou inexistente no pedido.'; end if;
+    insert into public.commercial_order_items(order_id,product_id,quantity_bags,unit_price,commission_rate)
+    values(v_order_id,v_product_id,v_qty,v_price,coalesce(v_commission,0));
+    v_total:=v_total+(v_qty*v_price);
+  end loop;
+  update public.commercial_orders set total_amount=v_total,updated_at=now() where id=v_order_id;
+
+  delete from public.commercial_order_installments where order_id=v_order_id;
+  for v_installment in select value from jsonb_array_elements(p_installments)
+  loop
+    if nullif(v_installment->>'due_date','') is null then raise exception 'Toda parcela precisa ter vencimento.'; end if;
+    if coalesce((v_installment->>'amount')::numeric,0)<=0 then raise exception 'O valor de cada parcela precisa ser maior que zero.'; end if;
+    insert into public.commercial_order_installments(
+      order_id,installment_number,payment_method,due_date,amount
+    ) values(
+      v_order_id,
+      (v_installment->>'installment_number')::integer,
+      coalesce(v_installment->>'payment_method',p_payment_method),
+      (v_installment->>'due_date')::date,
+      (v_installment->>'amount')::numeric
+    );
+    v_installment_total:=v_installment_total+(v_installment->>'amount')::numeric;
+    v_installment_count:=v_installment_count+1;
+  end loop;
+  if abs(v_installment_total-v_total)>0.02 then
+    raise exception 'A soma das parcelas (%) precisa ser igual ao total do pedido (%).',
+      round(v_installment_total,2),round(v_total,2);
+  end if;
+
+  -- If the order was already invoiced/delivered, keep the deduction exactly once.
+  if v_status in ('faturado','a_caminho','entregue') then
+    for v_record in
+      select product_id,sum(quantity_bags)::numeric as quantity_bags
+      from public.commercial_order_items where order_id=v_order_id group by product_id
+    loop
+      select quantity_bags into v_stock from public.finished_goods_stock where product_id=v_record.product_id for update;
+      if coalesce(v_stock,0)<v_record.quantity_bags then
+        raise exception 'Estoque acabado insuficiente para editar este pedido. Produto: %. Disponível: % sacos; necessário: %.',
+          (select name from public.products where id=v_record.product_id),coalesce(v_stock,0),v_record.quantity_bags;
+      end if;
+      update public.finished_goods_stock set quantity_bags=quantity_bags-v_record.quantity_bags,updated_at=now()
+      where product_id=v_record.product_id;
+      insert into public.finished_goods_movements(product_id,movement_type,quantity_bags,movement_date,order_id,description,created_by)
+      values(v_record.product_id,'order_out',v_record.quantity_bags,coalesce(p_order_date,current_date),v_order_id,'Baixa de estoque por pedido faturado',(select auth.uid()));
+    end loop;
+  end if;
+  return v_order_id;
+end;
+$function$
+;
+revoke all on function public.save_commercial_order_v2(uuid,uuid,uuid,date,date,text,integer,date,text,jsonb,text,jsonb,jsonb) from public,anon;
+grant execute on function public.save_commercial_order_v2(uuid,uuid,uuid,date,date,text,integer,date,text,jsonb,text,jsonb,jsonb) to authenticated;
