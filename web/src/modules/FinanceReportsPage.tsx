@@ -14,39 +14,34 @@ type Row = {
   notes: string
 }
 type Product = { id:string; name:string; brand:string }
-type PeriodMode = 'week' | 'month'
-
-const number = (value:number,digits=2) => new Intl.NumberFormat('pt-BR',{minimumFractionDigits:digits,maximumFractionDigits:digits}).format(value)
-const money = (value:number) => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value)
-function localISO(date:Date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}` }
-function startOfWeek() { const d=new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d }
-function startOfMonth() { const d=new Date(); d.setDate(1); d.setHours(0,0,0,0); return d }
-
-function useProductionData(mode:PeriodMode) {
+function useProductionData(since:string,until:string) {
   const [rows,setRows]=useState<Row[]>([])
   const [products,setProducts]=useState<Product[]>([])
   const [loading,setLoading]=useState(true)
   const [message,setMessage]=useState('')
-  const since=mode==='week'?localISO(startOfWeek()):localISO(startOfMonth())
 
   async function load() {
-    setLoading(true); setMessage('')
+    if(!since||!until||since>until){setMessage('Informe um intervalo de datas válido.');return}
+    setLoading(true);setMessage('')
     const [records,productData]=await Promise.all([
-      supabase.from('production_records').select('id,product_id,production_date,bags,total_kg,ingredient_cost,estimated_revenue,stoppage_minutes,notes').gte('production_date',since).order('production_date',{ascending:false}),
+      supabase.from('production_records').select('id,product_id,production_date,bags,total_kg,ingredient_cost,estimated_revenue,stoppage_minutes,notes').gte('production_date',since).lte('production_date',until).order('production_date',{ascending:false}),
       supabase.from('products').select('id,name,brand'),
     ])
     if(records.error||productData.error) setMessage(records.error?.message||productData.error?.message||'Não foi possível carregar os dados.')
-    else { setRows(records.data||[]); setProducts(productData.data||[]) }
+    else {setRows(records.data||[]);setProducts(productData.data||[])}
     setLoading(false)
   }
-  useEffect(()=>{void load()},[since])
+  useEffect(()=>{void load()},[since,until])
   const productMap=useMemo(()=>new Map(products.map(p=>[p.id,p])),[products])
-  return {rows,products,productMap,loading,message,load,since}
+  return {rows,products,productMap,loading,message,load}
 }
 
 export function FinancePage() {
-  const [mode,setMode]=useState<PeriodMode>('month')
-  const {rows,productMap,loading,message,load,since}=useProductionData(mode)
+  const [fromDate,setFromDate]=useState(localISO(startOfMonth()))
+  const [toDate,setToDate]=useState(localISO(new Date()))
+  const [appliedFrom,setAppliedFrom]=useState(localISO(startOfMonth()))
+  const [appliedTo,setAppliedTo]=useState(localISO(new Date()))
+  const {rows,productMap,loading,message,load}=useProductionData(appliedFrom,appliedTo)
   const totals=useMemo(()=>rows.reduce((a,r)=>({
     bags:a.bags+Number(r.bags),
     tons:a.tons+Number(r.total_kg)/1000,
@@ -58,8 +53,13 @@ export function FinancePage() {
   return <div className="module-stack">
     <section className="content-card module-card">
       <div className="module-card-title"><div><span className="overline">ANÁLISE FINANCEIRA</span><h2>Resultado da produção</h2></div><div className="module-icon green"><CircleDollarSign size={19}/></div></div>
-      <div className="period-switch"><button className={mode==='week'?'selected':''} onClick={()=>setMode('week')} type="button">Esta semana</button><button className={mode==='month'?'selected':''} onClick={()=>setMode('month')} type="button">Este mês</button><button className="period-refresh" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={14} className={loading?'spin':''}/> Atualizar</button></div>
-      <p className="report-range">Período a partir de {new Date(since+'T12:00:00').toLocaleDateString('pt-BR')} · Valores baseados nos registros de produção.</p>
+      <div className="finance-date-controls">
+        <label>Data inicial<input type="date" value={fromDate} max={toDate||undefined} onChange={e=>setFromDate(e.target.value)}/></label>
+        <label>Data final<input type="date" value={toDate} min={fromDate||undefined} onChange={e=>setToDate(e.target.value)}/></label>
+        <button type="button" className="primary-button" onClick={()=>{setAppliedFrom(fromDate);setAppliedTo(toDate)}} disabled={loading||!fromDate||!toDate||fromDate>toDate}>Aplicar período</button>
+        <button className="secondary-button period-refresh" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={14} className={loading?'spin':''}/> Atualizar</button>
+      </div>
+      <p className="report-range">Período personalizado: {new Date(appliedFrom+'T12:00:00').toLocaleDateString('pt-BR')} até {new Date(appliedTo+'T12:00:00').toLocaleDateString('pt-BR')}.</p>
     </section>
     <section className="metric-grid">
       <article className="metric-card"><div className="metric-heading"><span>Receita potencial</span><div className="metric-icon green"><TrendingUp size={18}/></div></div><div className="metric-value">{money(totals.revenue)}</div><div className="metric-foot"><span className="foot-neutral">Estimativa de venda da produção</span></div></article>
