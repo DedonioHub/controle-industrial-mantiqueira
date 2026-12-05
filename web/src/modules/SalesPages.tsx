@@ -21,7 +21,7 @@ type Client = {id:string;name:string;trade_name:string}
 type Seller = {id:string;full_name:string}
 type Installment = {
   id:string;order_id:string;installment_number:number;payment_method:string;due_date:string;amount:number
-  received_at:string|null;received_by:string|null
+  received_at:string|null;received_by:string|null;schedule_estimated:boolean
 }
 type DeliveredOrder = Order & {delivered_at:string}
 type SaleItem = {order_id:string;product_id:string;quantity_bags:number;unit_price:number;line_total:number;commission_rate:number}
@@ -155,7 +155,7 @@ export function BillingPage() {
               {rows.map(item=>{
                 const overdue=!item.received_at&&item.due_date<todayValue
                 return <div className={'billing-installment '+(overdue?'is-overdue':'')} key={item.id}>
-                  <div className="billing-installment-ident"><strong>Parcela {item.installment_number}</strong><small>{paymentNames[item.payment_method]||item.payment_method} · Vencimento {dateLabel(item.due_date)}</small></div>
+                  <div className="billing-installment-ident"><strong>Parcela {item.installment_number}</strong><small>{paymentNames[item.payment_method]||item.payment_method} · Vencimento {dateLabel(item.due_date)}{item.schedule_estimated?' · Data sugerida (30 dias)':''}</small></div>
                   <strong className="billing-installment-value">{money(Number(item.amount))}</strong>
                   {item.received_at
                     ? <div className="billing-received"><span className="table-status ok"><CheckCircle2 size={12}/> Recebida</span><small>{dateTime(item.received_at)}</small><button type="button" className="small-action" onClick={()=>void setReceived(item,false)} disabled={savingId===item.id}>Desfazer</button></div>
