@@ -225,7 +225,7 @@ export function SellersPage() {
           <label>E-mail<input type="email" value={form.email} onChange={e=>change('email',e.target.value)}/></label>
           <label>Telefone<input value={form.phone} onChange={e=>change('phone',e.target.value)}/></label>
           <label>WhatsApp<input value={form.whatsapp} onChange={e=>change('whatsapp',e.target.value)}/></label>
-          <label>Comissão (%)<input type="number" min="0" step="0.01" value={form.commission_rate} onChange={e=>change('commission_rate',Number(e.target.value))}/></label>
+          
           <label className="span-3">Observações<textarea rows={2} value={form.notes} onChange={e=>change('notes',e.target.value)}/></label>
         </div>
         <div className="commercial-actions"><span className="form-hint">O vendedor ficará disponível para seleção nos novos pedidos.</span><div>{editingId&&<button type="button" className="secondary-button" onClick={reset}><X size={15}/> Cancelar</button>}<button className="primary-button" disabled={saving}><Save size={16}/>{saving?'Salvando...':editingId?'Salvar alterações':'Cadastrar vendedor'}</button></div></div>
