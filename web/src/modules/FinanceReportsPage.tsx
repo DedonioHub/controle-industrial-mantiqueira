@@ -14,6 +14,12 @@ type Row = {
   notes: string
 }
 type Product = { id:string; name:string; brand:string }
+
+const number = (value:number,digits=2) => new Intl.NumberFormat('pt-BR',{minimumFractionDigits:digits,maximumFractionDigits:digits}).format(value)
+const money = (value:number) => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value)
+function localISO(date:Date) { return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0') }
+function startOfWeek() { const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d }
+function startOfMonth() { const d=new Date();d.setDate(1);d.setHours(0,0,0,0);return d }
 function useProductionData(since:string,until:string) {
   const [rows,setRows]=useState<Row[]>([])
   const [products,setProducts]=useState<Product[]>([])
