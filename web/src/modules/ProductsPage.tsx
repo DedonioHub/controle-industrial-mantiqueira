@@ -124,7 +124,7 @@ export default function ProductsPage({userId}:{userId:string}) {
         p_bag_weight_kg: Number(bagWeight),
         p_sale_price: Number(salePrice),
         p_commission_rate:Number(commissionRate),
-        p_product_id: editingId || undefined,
+        p_product_id: editingId,
         p_formula: prepared.map(line => ({
           raw_material_id: line.raw_material_id,
           quantity_kg: Number(line.quantity_kg),
