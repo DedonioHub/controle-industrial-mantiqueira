@@ -366,7 +366,7 @@ function NotificationsBell({onNavigate}:{onNavigate:(page:string)=>void}) {
       const next:AppNotification[]=[]
       if(!materialResult.error)for(const material of materialResult.data||[]){
         const stock=Number(material.stock_kg),minimum=Number(material.minimum_stock_kg)
-        if(stock<=minimum)next.push({
+        if(minimum>0&&stock<=minimum)next.push({
           id:'stock-'+material.id,kind:'stock',page:'Estoque',
           title:'Reposição necessária: '+material.name,
           detail:'Saldo '+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(stock)+' kg · mínimo '+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(minimum)+' kg',
