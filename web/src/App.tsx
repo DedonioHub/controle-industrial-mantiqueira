@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import {
   ArrowUpRight,
   BarChart3,
+  Banknote,
   Bell,
   Building2,
   Boxes,
@@ -20,6 +21,7 @@ import {
   Package,
   RefreshCw,
   ShoppingCart,
+  TrendingUp,
   UserRound,
   ShieldCheck,
   Timer,
@@ -35,6 +37,7 @@ import ProductionPage from './modules/ProductionPage'
 import StockPanel from './modules/StockPanel'
 import { ClientsPage, OrdersPage, SellersPage } from './modules/CommercialPages'
 import { FinancePage, ReportsPage } from './modules/FinanceReportsPage'
+import { BillingPage, SalesSummaryPage } from './modules/SalesPages'
 
 type Profile = {
   id: string
@@ -94,6 +97,8 @@ const navigation: NavItem[] = [
   { label: 'Pedidos', icon: ShoppingCart, section: 'COMERCIAL' },
   { label: 'Clientes', icon: Building2, section: 'COMERCIAL' },
   { label: 'Vendedores', icon: UserRound, section: 'COMERCIAL' },
+  { label: 'Faturamento', icon: Banknote, section: 'COMERCIAL' },
+  { label: 'Resumo vendas', icon: TrendingUp, section: 'COMERCIAL' },
   { label: 'Equipe', icon: Users, section: 'ADMINISTRAÇÃO' },
 ]
 
@@ -531,6 +536,8 @@ function App() {
     'Pedidos': 'Acompanhe propostas e pedidos em um quadro por etapa, vendedor e data.',
     'Clientes': 'Cadastre e consulte os dados completos dos clientes.',
     'Vendedores': 'Gerencie os vendedores e seus dados comerciais.',
+    'Faturamento': 'Acompanhe as parcelas de pedidos entregues e marque os recebimentos.',
+    'Resumo vendas': 'Analise vendas entregues, recompras, clientes e desempenho dos vendedores.',
     'Equipe': 'A administração e as permissões dos funcionários serão configuradas aqui.',
   }
   const pageDescription = pageDescriptions[activePage] || 'Módulo do sistema.'
@@ -711,6 +718,10 @@ function App() {
             <ClientsPage />
           ) : activePage === 'Vendedores' ? (
             <SellersPage />
+          ) : activePage === 'Faturamento' ? (
+            <BillingPage />
+          ) : activePage === 'Resumo vendas' ? (
+            <SalesSummaryPage />
           ) : (
             <section className="content-card coming-soon">
               <div className="coming-icon"><PageIcon size={27} /></div>
