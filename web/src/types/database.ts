@@ -212,6 +212,7 @@ export type Database = {
           id: string
           name: string
           sale_price: number
+          commission_rate:number
           updated_at: string
         }
         ComputedFields: never
@@ -223,6 +224,7 @@ export type Database = {
           id?: string
           name: string
           sale_price?: number
+          commission_rate?:number
           updated_at?: string
         }
         Update: {
@@ -233,6 +235,7 @@ export type Database = {
           id?: string
           name?: string
           sale_price?: number
+          commission_rate?:number
           updated_at?: string
         }
         Relationships: []
