@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, CalendarDays, CheckCircle2, ChevronDown, CircleDollarSign, Clock3, Download, RefreshCw, Repeat2, Trophy, UserRound, Users } from 'lucide-react'
+import { CheckCircle2, ChevronDown, CircleDollarSign, RefreshCw, Repeat2, Trophy, Users } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 const db=supabase as any
