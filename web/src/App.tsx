@@ -347,6 +347,67 @@ function LoginScreen({ accessMessage }: { accessMessage?: string }) {
   )
 }
 
+type AppNotification = {id:string;title:string;detail:string;page:string;kind:'stock'|'order'}
+function NotificationsBell({onNavigate}:{onNavigate:(page:string)=>void}) {
+  const [items,setItems]=useState<AppNotification[]>([])
+  const [open,setOpen]=useState(false)
+  const [loading,setLoading]=useState(false)
+
+  const refresh=useCallback(async()=>{
+    setLoading(true)
+    try {
+      const today=localDateString(new Date())
+      const [materialResult,orderResult,clientResult]=await Promise.all([
+        (supabase as any).from('raw_materials').select('id,name,stock_kg,minimum_stock_kg').eq('active',true),
+        (supabase as any).from('commercial_orders').select('id,order_number,client_id,expected_delivery_date,status')
+          .not('expected_delivery_date','is',null).lt('expected_delivery_date',today).neq('status','entregue').order('expected_delivery_date'),
+        (supabase as any).from('clients').select('id,name,trade_name'),
+      ])
+      const next:AppNotification[]=[]
+      if(!materialResult.error)for(const material of materialResult.data||[]){
+        const stock=Number(material.stock_kg),minimum=Number(material.minimum_stock_kg)
+        if(stock<=minimum)next.push({
+          id:'stock-'+material.id,kind:'stock',page:'Estoque',
+          title:'Reposição necessária: '+material.name,
+          detail:'Saldo '+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(stock)+' kg · mínimo '+new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(minimum)+' kg',
+        })
+      }
+      const clientMap=new Map<string,{name:string;trade_name:string}>((clientResult.data||[]).map((item:any)=>[item.id,item]))
+      if(!orderResult.error)for(const order of orderResult.data||[]){
+        const client=clientMap.get(order.client_id)
+        next.push({
+          id:'order-'+order.id,kind:'order',page:'Pedidos',
+          title:'Pedido atrasado #'+String(order.order_number).padStart(5,'0'),
+          detail:(client?.trade_name||client?.name||'Cliente')+' · previsão '+new Date(order.expected_delivery_date+'T12:00:00').toLocaleDateString('pt-BR'),
+        })
+      }
+      next.sort((a,b)=>Number(b.kind==='order')-Number(a.kind==='order')||a.title.localeCompare(b.title))
+      setItems(next)
+    } finally {setLoading(false)}
+  },[])
+
+  useEffect(()=>{
+    void refresh()
+    const interval=window.setInterval(()=>void refresh(),5*60*1000)
+    return ()=>window.clearInterval(interval)
+  },[refresh])
+
+  return <div className="notification-wrap">
+    <button className="icon-button notification-trigger" type="button" aria-label="Notificações" onClick={()=>{setOpen(value=>!value);if(!open)void refresh()}}>
+      <Bell size={18}/>{items.length>0&&<span className="notification-count">{items.length>99?'99+':items.length}</span>}
+    </button>
+    {open&&<div className="notification-popover">
+      <div className="notification-popover-head"><div><strong>Notificações</strong><small>{items.length} alerta(s) ativo(s)</small></div><button type="button" className="small-action" onClick={()=>void refresh()} disabled={loading}><RefreshCw size={13} className={loading?'spin':''}/> Atualizar</button></div>
+      {loading&&items.length===0?<div className="notification-empty">Verificando estoque e pedidos...</div>:items.length===0?<div className="notification-empty">Nenhum alerta no momento.</div>:<div className="notification-list">
+        {items.map(item=><button type="button" className="notification-item" key={item.id} onClick={()=>{onNavigate(item.page);setOpen(false)}}>
+          <span className={'notification-dot '+(item.kind==='order'?'overdue':'low-stock')}/>
+          <span><strong>{item.title}</strong><small>{item.detail}</small></span>
+        </button>)}
+      </div>}
+    </div>}
+  </div>
+}
+
 function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
@@ -578,7 +639,7 @@ function App() {
           <div className="breadcrumb"><span>Início</span><span className="breadcrumb-divider">/</span><strong>{activePage}</strong></div>
           <div className="topbar-actions">
             <div className="connection-state"><span className="status-dot" /> Banco conectado</div>
-            <button className="icon-button" type="button" aria-label="Notificações"><Bell size={18} /></button>
+            <NotificationsBell onNavigate={setActivePage} />
             <div className="user-menu">
               <div className="avatar">{initials}</div>
               <div className="user-details"><strong>{profile.full_name || 'Administrador'}</strong><span>Administrador</span></div>
