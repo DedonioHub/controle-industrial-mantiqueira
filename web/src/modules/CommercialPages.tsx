@@ -16,17 +16,19 @@ type Client = {
   notes:string;active:boolean;created_at:string;updated_at:string
 }
 type Seller = {
-  id:string;full_name:string;email:string;phone:string;whatsapp:string;document:string;commission_rate:number
+  id:string;full_name:string;email:string;phone:string;whatsapp:string;document:string
   notes:string;active:boolean;created_at:string;updated_at:string
 }
-type Product = {id:string;name:string;brand:string;bag_weight_kg:number;sale_price:number;active:boolean}
+type Product = {id:string;name:string;brand:string;bag_weight_kg:number;sale_price:number;commission_rate:number;active:boolean}
 type FinishedStock = {product_id:string;quantity_bags:number}
-type OrderItem = {id:string;order_id:string;product_id:string;quantity_bags:number;unit_price:number;line_total?:number;products?:Product|null}
+type OrderItem = {id:string;order_id:string;product_id:string;quantity_bags:number;unit_price:number;line_total?:number;commission_rate:number;products?:Product|null}
+type Installment = {id:string;order_id:string;installment_number:number;payment_method:string;due_date:string;amount:number;received_at:string|null;received_by:string|null}
 type Order = {
   id:string;order_number:number;client_id:string;seller_id:string|null;order_date:string;expected_delivery_date:string|null;delivered_at?:string|null
   payment_method:string;payment_installments:number;first_due_date:string|null;payment_details:string;payment_mix:any[]
   status:string;notes:string;total_amount:number;created_at:string;updated_at:string
   items?:OrderItem[]
+  installments?:Installment[]
 }
 type ClientForm=Omit<Client,'id'|'active'|'created_at'|'updated_at'>
 type SellerForm=Omit<Seller,'id'|'active'|'created_at'|'updated_at'>
@@ -34,7 +36,7 @@ const emptyClient=():ClientForm=>({
   name:'',trade_name:'',document:'',state_registration:'',email:'',phone:'',whatsapp:'',contact_person:'',
   postal_code:'',street:'',street_number:'',complement:'',district:'',city:'',state:'',notes:'',
 })
-const emptySeller=():SellerForm=>({full_name:'',email:'',phone:'',whatsapp:'',document:'',commission_rate:0,notes:''})
+const emptySeller=():SellerForm=>({full_name:'',email:'',phone:'',whatsapp:'',document:'',notes:''})
 const statusColumns=[
   {value:'na_fila',label:'Na fila',color:'queue'},
   {value:'producao',label:'Produção',color:'production'},
@@ -237,8 +239,8 @@ export function SellersPage() {
         <label>Até <input type="date" value={toDate} onChange={e=>setToDate(e.target.value)}/></label>
         <button type="button" className="secondary-button" onClick={()=>setShowArchived(value=>!value)}><Archive size={14}/>{showArchived?'Ocultar arquivados':'Mostrar arquivados'}</button>
       </FilterBar>
-      {loading?<div className="module-empty">Carregando vendedores...</div>:visible.length===0?<div className="module-empty"><Users size={22}/><strong>Nenhum vendedor encontrado.</strong></div>:<div className="table-scroll"><table className="module-table commercial-table"><thead><tr><th>Cadastro</th><th>Vendedor</th><th>Documento</th><th>Contato</th><th>Comissão</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
-        {visible.map(item=><tr key={item.id}><td>{dateLabel(item.created_at)}</td><td><strong>{item.full_name}</strong></td><td>{item.document||'—'}</td><td>{item.phone||item.whatsapp||'—'}<small className="cell-subtitle">{item.email}</small></td><td>{Number(item.commission_rate).toFixed(2).replace('.',',')}%</td><td><span className={item.active?'table-status ok':'table-status warning'}>{item.active?'Ativo':'Arquivado'}</span></td><td><div className="table-actions"><button type="button" className="small-action" onClick={()=>edit(item)}><Edit3 size={14}/> Editar</button>{item.active?<button type="button" className="small-action danger-text" onClick={()=>void remove(item)} disabled={saving}><Trash2 size={14}/> Excluir</button>:<button type="button" className="small-action" onClick={()=>void restore(item)} disabled={saving}><Check size={14}/> Reativar</button>}</div></td></tr>)}
+      {loading?<div className="module-empty">Carregando vendedores...</div>:visible.length===0?<div className="module-empty"><Users size={22}/><strong>Nenhum vendedor encontrado.</strong></div>:<div className="table-scroll"><table className="module-table commercial-table"><thead><tr><th>Cadastro</th><th>Vendedor</th><th>Documento</th><th>Contato</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
+        {visible.map(item=><tr key={item.id}><td>{dateLabel(item.created_at)}</td><td><strong>{item.full_name}</strong></td><td>{item.document||'—'}</td><td>{item.phone||item.whatsapp||'—'}<small className="cell-subtitle">{item.email}</small></td><td><span className={item.active?'table-status ok':'table-status warning'}>{item.active?'Ativo':'Arquivado'}</span></td><td><div className="table-actions"><button type="button" className="small-action" onClick={()=>edit(item)}><Edit3 size={14}/> Editar</button>{item.active?<button type="button" className="small-action danger-text" onClick={()=>void remove(item)} disabled={saving}><Trash2 size={14}/> Excluir</button>:<button type="button" className="small-action" onClick={()=>void restore(item)} disabled={saving}><Check size={14}/> Reativar</button>}</div></td></tr>)}
       </tbody></table></div>}
     </section>
     {message&&<div className="module-message" role="status">{message}</div>}
@@ -246,9 +248,13 @@ export function SellersPage() {
 }
 
 type ItemDraft={product_id:string;quantity_bags:string;unit_price:string}
-type MixDraft={method:string;amount:string;installments:string;due_date:string}
+type MixDraft={method:string;amount:string;installments:string;due_date:string;interval_days:string;installment_dates:string[]}
 const blankItem=():ItemDraft=>({product_id:'',quantity_bags:'',unit_price:''})
-const blankMix=():MixDraft=>({method:'pix',amount:'',installments:'1',due_date:''})
+const blankMix=():MixDraft=>({method:'pix',amount:'',installments:'1',due_date:isoToday(),interval_days:'30',installment_dates:[isoToday()]})
+function addDaysISO(value:string,days:number){const d=new Date(value+'T12:00:00');d.setDate(d.getDate()+days);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function makeDueDates(count:number,first:string,interval:number){return Array.from({length:Math.max(1,Math.min(60,count||1))},(_,index)=>addDaysISO(first||isoToday(),index*Math.max(1,interval||30)))}
+function moneyRound(value:number){return Math.round((value+Number.EPSILON)*100)/100}
+function splitInstallments(total:number,count:number){const base=moneyRound(total/Math.max(1,count));return Array.from({length:Math.max(1,count)},(_,index)=>index===count-1?moneyRound(total-base*(count-1)):base)}
 function OrderCard({order,clients,sellers,products,onStatus,onEdit,onDelete,busy,draggable=true,onDragStart}:{order:Order;clients:Client[];sellers:Seller[];products:Product[];onStatus:(order:Order,status:string)=>void;onEdit:(order:Order)=>void;onDelete:(order:Order)=>void;busy:boolean;draggable?:boolean;onDragStart?:(id:string)=>void}) {
   const client=clients.find(item=>item.id===order.client_id)
   const seller=sellers.find(item=>item.id===order.seller_id)
@@ -301,6 +307,8 @@ export function OrdersPage() {
   const [paymentMethod,setPaymentMethod]=useState('boleto')
   const [installments,setInstallments]=useState('1')
   const [firstDueDate,setFirstDueDate]=useState(isoToday())
+  const [intervalDays,setIntervalDays]=useState('30')
+  const [dueDates,setDueDates]=useState<string[]>([isoToday()])
   const [paymentDetails,setPaymentDetails]=useState('')
   const [mix,setMix]=useState<MixDraft[]>([blankMix()])
   const [notes,setNotes]=useState('')
@@ -308,7 +316,7 @@ export function OrdersPage() {
 
   async function load() {
     setLoading(true)
-    const [orderResult,clientResult,sellerResult,productResult,stockResult,itemResult,statusHistoryResult]=await Promise.all([
+    const [orderResult,clientResult,sellerResult,productResult,stockResult,itemResult,statusHistoryResult,installmentResult]=await Promise.all([
       db.from('commercial_orders').select('*').order('order_date',{ascending:false}).order('created_at',{ascending:false}).limit(500),
       db.from('clients').select('*').order('name'),
       db.from('sellers').select('*').order('full_name'),
@@ -316,8 +324,9 @@ export function OrdersPage() {
       db.from('finished_goods_stock').select('product_id,quantity_bags'),
       db.from('commercial_order_items').select('*'),
       db.from('commercial_order_status_history').select('order_id,new_status,changed_at').eq('new_status','entregue'),
+      db.from('commercial_order_installments').select('*').order('installment_number'),
     ])
-    const error=orderResult.error||clientResult.error||sellerResult.error||productResult.error||stockResult.error||itemResult.error||statusHistoryResult.error
+    const error=orderResult.error||clientResult.error||sellerResult.error||productResult.error||stockResult.error||itemResult.error||statusHistoryResult.error||installmentResult.error
     if(error)setMessage(error.message)
     else {
       const itemsByOrder=new Map<string,OrderItem[]>()
@@ -325,9 +334,11 @@ export function OrdersPage() {
         const list=itemsByOrder.get(item.order_id)||[]
         list.push(item as OrderItem);itemsByOrder.set(item.order_id,list)
       }
+      const installmentsByOrder=new Map<string,Installment[]>()
+      for(const installment of installmentResult.data||[]){const list=installmentsByOrder.get(installment.order_id)||[];list.push(installment as Installment);installmentsByOrder.set(installment.order_id,list)}
       const deliveredAtByOrder=new Map<string,string>()
       for(const history of statusHistoryResult.data||[])deliveredAtByOrder.set(history.order_id,history.changed_at)
-      setOrders((orderResult.data||[]).map((row:Order)=>({...row,delivered_at:deliveredAtByOrder.get(row.id)||null,items:itemsByOrder.get(row.id)||[]})))
+      setOrders((orderResult.data||[]).map((row:Order)=>({...row,delivered_at:deliveredAtByOrder.get(row.id)||null,items:itemsByOrder.get(row.id)||[],installments:installmentsByOrder.get(row.id)||[]})))
       setClients(clientResult.data||[]);setSellers(sellerResult.data||[]);setProducts(productResult.data||[]);setFinishedStock(stockResult.data||[])
       setMessage('')
     }
@@ -337,7 +348,7 @@ export function OrdersPage() {
 
   function resetForm() {
     setEditingId(null);setClientId('');setSellerId('');setOrderDate(isoToday());setExpectedDate('')
-    setPaymentMethod('boleto');setInstallments('1');setFirstDueDate(isoToday());setPaymentDetails('')
+    setPaymentMethod('boleto');setInstallments('1');setFirstDueDate(isoToday());setIntervalDays('30');setDueDates([isoToday()]);setPaymentDetails('')
     setMix([blankMix()]);setNotes('');setItems([blankItem()]);setShowForm(false)
   }
   function startNew() {resetForm();setShowForm(true);window.scrollTo({top:0,behavior:'smooth'})}
@@ -345,14 +356,35 @@ export function OrdersPage() {
     setEditingId(order.id);setClientId(order.client_id);setSellerId(order.seller_id||'')
     setOrderDate(order.order_date);setExpectedDate(order.expected_delivery_date||'')
     setPaymentMethod(order.payment_method);setInstallments(String(order.payment_installments||1))
-    setFirstDueDate(order.first_due_date||'');setPaymentDetails(order.payment_details||'')
-    setMix(Array.isArray(order.payment_mix)&&order.payment_mix.length?order.payment_mix.map((item:any)=>({method:item.method||'pix',amount:String(item.amount??''),installments:String(item.installments||1),due_date:item.due_date||''})):[blankMix()])
+    const orderedInstallments=[...(order.installments||[])].sort((a,b)=>a.installment_number-b.installment_number)
+    const due=orderedInstallments.map(item=>item.due_date)
+    setFirstDueDate(order.first_due_date||due[0]||isoToday());setDueDates(due.length?due:makeDueDates(order.payment_installments||1,order.first_due_date||isoToday(),30));setIntervalDays('30');setPaymentDetails(order.payment_details||'')
+    setMix(Array.isArray(order.payment_mix)&&order.payment_mix.length?order.payment_mix.map((item:any)=>({method:item.method||'pix',amount:String(item.amount??''),installments:String(item.installments||1),due_date:item.due_date||isoToday(),interval_days:String(item.interval_days||30),installment_dates:Array.isArray(item.installment_dates)&&item.installment_dates.length?item.installment_dates:makeDueDates(Number(item.installments)||1,item.due_date||isoToday(),Number(item.interval_days)||30)})):[blankMix()])
     setNotes(order.notes||'')
     setItems((order.items||[]).map(item=>({product_id:item.product_id,quantity_bags:String(item.quantity_bags),unit_price:String(item.unit_price)})))
     setShowForm(true);setView('board');window.scrollTo({top:0,behavior:'smooth'})
   }
   function setItem(index:number,key:keyof ItemDraft,value:string) {
     setItems(current=>current.map((item,i)=>i===index?{...item,[key]:value}:item))
+  }
+  function updateMix(index:number,key:keyof MixDraft,value:string){
+    setMix(current=>current.map((item,i)=>{
+      if(i!==index)return item
+      const next={...item,[key]:value}
+      if(key==='installments')next.installment_dates=makeDueDates(Number(value)||1,item.due_date,Number(item.interval_days)||30)
+      if(key==='due_date')next.installment_dates=makeDueDates(Number(item.installments)||1,value,Number(item.interval_days)||30)
+      if(key==='interval_days')next.installment_dates=makeDueDates(Number(item.installments)||1,item.due_date,Number(value)||30)
+      return next
+    }))
+  }
+  function changeDirectSchedule(key:'count'|'first'|'interval',value:string){
+    if(key==='count')setInstallments(value)
+    if(key==='first')setFirstDueDate(value)
+    if(key==='interval')setIntervalDays(value)
+    const count=key==='count'?Number(value):Number(installments)
+    const first=key==='first'?value:firstDueDate
+    const interval=key==='interval'?Number(value):Number(intervalDays)
+    setDueDates(makeDueDates(count,first,interval))
   }
   function changeProduct(index:number,value:string) {
     const product=products.find(item=>item.id===value)
@@ -396,7 +428,7 @@ export function OrdersPage() {
     if(validation){setMessage(validation);return}
     setSaving(true);setMessage('')
     try {
-      const {error}=await db.rpc('save_commercial_order',{
+      const {error}=await db.rpc('save_commercial_order_v2',{
         p_order_id:editingId,
         p_client_id:clientId,
         p_seller_id:sellerId||null,
@@ -409,6 +441,28 @@ export function OrdersPage() {
         p_payment_mix:paymentMethod==='misto'?mix.map(item=>({...item,amount:Number(item.amount),installments:Number(item.installments)})):[],
         p_notes:notes,
         p_items:validItems.map(item=>({product_id:item.product_id,quantity_bags:Number(item.quantity_bags),unit_price:Number(item.unit_price)})),
+        p_installments:(()=>{
+          const schedule:Array<{installment_number:number;payment_method:string;due_date:string;amount:number}>=[]
+          let sequence=1
+          const pushSchedule=(method:string,amount:number,dates:string[])=>{
+            const parts=splitInstallments(amount,dates.length)
+            dates.forEach((date,index)=>schedule.push({installment_number:sequence++,payment_method:method,due_date:date,amount:parts[index]}))
+          }
+          if(['boleto','cartao_debito','cartao_credito'].includes(paymentMethod)){
+            pushSchedule(paymentMethod,orderTotal,dueDates.slice(0,Math.max(1,Math.min(60,Number(installments)||1))))
+          }else if(paymentMethod==='misto'){
+            mix.forEach(entry=>{
+              const count=['boleto','cartao_debito','cartao_credito'].includes(entry.method)?Math.max(1,Math.min(60,Number(entry.installments)||1)):1
+              const dates=count===1&& !['boleto','cartao_debito','cartao_credito'].includes(entry.method)
+                ? [orderDate]
+                : entry.installment_dates.slice(0,count)
+              pushSchedule(entry.method,Number(entry.amount),dates)
+            })
+          }else{
+            pushSchedule(paymentMethod,orderTotal,[orderDate])
+          }
+          return schedule
+        })(),
       })
       if(error)throw error
       setMessage(editingId?'Pedido atualizado.':'Pedido criado e adicionado à fila.')
@@ -476,22 +530,31 @@ export function OrdersPage() {
         <div className="commercial-form-grid">
           <label>Forma de pagamento<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}>{paymentOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
           {['boleto','cartao_debito','cartao_credito'].includes(paymentMethod)&&<>
-            <label>Quantidade de parcelas<input type="number" min="1" max="60" step="1" value={installments} onChange={e=>setInstallments(e.target.value)} required/></label>
-            <label>Vencimento da primeira parcela<input type="date" value={firstDueDate} onChange={e=>setFirstDueDate(e.target.value)} required/></label>
+            <label>Quantidade de parcelas<input type="number" min="1" max="60" step="1" value={installments} onChange={e=>changeDirectSchedule('count',e.target.value)} required/></label>
+            <label>Intervalo entre parcelas (dias)<input type="number" min="1" max="365" step="1" value={intervalDays} onChange={e=>changeDirectSchedule('interval',e.target.value)} required/></label>
+            <label>Primeiro vencimento<input type="date" value={firstDueDate} onChange={e=>changeDirectSchedule('first',e.target.value)} required/></label>
+            <div className="span-3 installment-date-editor">
+              <strong>Vencimentos das parcelas</strong>
+              <span className="form-hint">As datas são calculadas pelo intervalo acima. Você pode ajustar cada parcela individualmente.</span>
+              <div className="installment-date-grid">{dueDates.slice(0,Math.max(1,Math.min(60,Number(installments)||1))).map((date,index)=><label key={index}>Parcela {index+1}<input type="date" value={date} onChange={e=>setDueDates(current=>current.map((value,i)=>i===index?e.target.value:value))}/></label>)}</div>
+              <p className="form-hint">Valor por parcela: {money(orderTotal/Math.max(1,Number(installments)||1))} · Total: {money(orderTotal)}</p>
+            </div>
           </>}
           <label className="span-3">Informações do pagamento<input value={paymentDetails} onChange={e=>setPaymentDetails(e.target.value)} placeholder="Ex.: dados do boleto, comprovante, observações..."/></label>
           {paymentMethod==='misto'&&<div className="span-3 mixed-payment-box">
             <div className="formula-editor-heading"><strong>Composição do pagamento misto</strong><button type="button" className="small-action" onClick={()=>setMix(current=>[...current,blankMix()])}><Plus size={14}/> Adicionar forma</button></div>
             {mix.map((entry,index)=><div className="mixed-payment-row" key={index}>
-              <label>Forma<select value={entry.method} onChange={e=>setMix(current=>current.map((item,i)=>i===index?{...item,method:e.target.value}:item))}>{paymentOptions.filter(option=>option.value!=='misto').map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-              <label>Valor (R$)<input type="number" min="0.01" step="0.01" value={entry.amount} onChange={e=>setMix(current=>current.map((item,i)=>i===index?{...item,amount:e.target.value}:item))}/></label>
+              <label>Forma<select value={entry.method} onChange={e=>updateMix(index,'method',e.target.value)}>{paymentOptions.filter(option=>option.value!=='misto').map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+              <label>Valor (R$)<input type="number" min="0.01" step="0.01" value={entry.amount} onChange={e=>updateMix(index,'amount',e.target.value)}/></label>
               {['boleto','cartao_debito','cartao_credito'].includes(entry.method)&&<>
-                <label>Parcelas<input type="number" min="1" value={entry.installments} onChange={e=>setMix(current=>current.map((item,i)=>i===index?{...item,installments:e.target.value}:item))}/></label>
-                <label>Vencimento<input type="date" value={entry.due_date} onChange={e=>setMix(current=>current.map((item,i)=>i===index?{...item,due_date:e.target.value}:item))}/></label>
+                <label>Parcelas<input type="number" min="1" max="60" value={entry.installments} onChange={e=>updateMix(index,'installments',e.target.value)}/></label>
+                <label>Intervalo (dias)<input type="number" min="1" max="365" value={entry.interval_days} onChange={e=>updateMix(index,'interval_days',e.target.value)}/></label>
+                <label>Primeiro vencimento<input type="date" value={entry.due_date} onChange={e=>updateMix(index,'due_date',e.target.value)}/></label>
               </>}
               <button type="button" className="icon-button danger-button" disabled={mix.length===1} onClick={()=>setMix(current=>current.filter((_,i)=>i!==index))}><Trash2 size={14}/></button>
+              {['boleto','cartao_debito','cartao_credito'].includes(entry.method)&&<div className="mixed-installment-dates">{entry.installment_dates.slice(0,Math.max(1,Math.min(60,Number(entry.installments)||1))).map((date,dateIndex)=><label key={dateIndex}>Parcela {dateIndex+1}<input type="date" value={date} onChange={e=>setMix(current=>current.map((item,i)=>i===index?{...item,installment_dates:item.installment_dates.map((value,j)=>j===dateIndex?e.target.value:value)}:item))}/></label>)}</div>}
             </div>)}
-            <p className="form-hint">A soma das formas deve fechar o total do pedido: {money(orderTotal)}.</p>
+            <p className="form-hint">A soma das formas deve fechar o total do pedido: {money(orderTotal)}. Parcelas e vencimentos são controlados individualmente.</p>
           </div>}
           <label className="span-3">Observações do pedido<textarea rows={2} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Condições, instruções de entrega..."/></label>
         </div>
