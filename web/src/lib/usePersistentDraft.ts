@@ -1,0 +1,49 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
+
+/**
+ * Persists unfinished form data in this browser so it survives navigation
+ * between application modules, refreshes, and other tabs on the same origin.
+ */
+export function usePersistentDraft<T>(key: string, initialValue: T): [T, Dispatch<SetStateAction<T>>] {
+  const storageKey = 'mantiqueira-industrial:draft:' + key
+
+  const [value, setValue] = useState<T>(() => {
+    if (typeof window === 'undefined') return initialValue
+    try {
+      const saved = window.localStorage.getItem(storageKey)
+      return saved === null ? initialValue : JSON.parse(saved) as T
+    } catch {
+      return initialValue
+    }
+  })
+
+  const setPersistentValue = useCallback<Dispatch<SetStateAction<T>>>((update) => {
+    setValue(current => {
+      const next = typeof update === 'function'
+        ? (update as (previous: T) => T)(current)
+        : update
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next))
+      } catch {
+        // Keep the form usable if storage is unavailable or full.
+      }
+      return next
+    })
+  }, [storageKey])
+
+  useEffect(() => {
+    function syncFromAnotherTab(event: StorageEvent) {
+      if (event.key !== storageKey || event.newValue === null) return
+      try {
+        setValue(JSON.parse(event.newValue) as T)
+      } catch {
+        // Ignore malformed data written by another browser tab.
+      }
+    }
+    window.addEventListener('storage', syncFromAnotherTab)
+    return () => window.removeEventListener('storage', syncFromAnotherTab)
+  }, [storageKey])
+
+  return [value, setPersistentValue]
+}
