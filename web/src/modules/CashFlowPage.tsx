@@ -37,7 +37,7 @@ async function fetchMovements(fromDate: string, toDate: string): Promise<Movemen
   const settlements: Movement[] = (settlementResult.data || []).map((row: any) => {
     const entry = Array.isArray(row.financial_entries) ? row.financial_entries[0] : row.financial_entries
     const account = Array.isArray(entry?.chart_accounts) ? entry.chart_accounts[0] : entry?.chart_accounts
-    if (Number(account?.dre_group || 0) === 8) return null
+    if (account?.code === '7.01' || Number(account?.dre_group || 0) === 8) return null
     const accountLabel = account ? String(account.code || '') + ' · ' + String(account.name || '') : 'Conta financeira'
     return {
       id: 'settlement-' + row.id,
@@ -211,7 +211,7 @@ export function CashFlowPage() {
           </tbody></table></div>}
       </section>
     </>}
-    <div className="module-message">Classificação automática pelo Plano de Contas: grupos 1 a 5 alimentam o FCO, grupo 6 (CAPEX) alimenta o FCI e grupo 7 (empréstimos e sócios) alimenta o FCF. O grupo 8 é reservado a transferências internas e fica fora do fluxo para não duplicar o caixa. Recebimentos de parcelas de pedidos entregues entram no FCO. Para refletir o caixa real, registre as baixas e os recebimentos na data em que o dinheiro entrou ou saiu.</div>
+    <div className="module-message">DFC em regime de caixa: somente baixas efetivas de contas e parcelas realmente recebidas entram no movimento. Pagamentos de compras de estoque aparecem no FCO quando são pagos, mas não viram despesa da DRE nesse momento. O custo dos produtos é reconhecido na DRE quando o estoque acabado é baixado pelo faturamento do pedido. CAPEX e venda de imobilizado ficam no FCI; empréstimos e sócios no FCF. A conta 7.01 (transferências entre contas próprias) e as contas antigas do grupo 8 são excluídas para não duplicar o caixa.</div>
     {message && <div className="module-message" role="status">{message}</div>}
   </div>
 }
