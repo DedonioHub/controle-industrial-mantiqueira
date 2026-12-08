@@ -372,8 +372,12 @@ export function ChartAccountsPage(){
     setForm(current=>{
       const next={...current,[key]:value}
       if(key==='code'&&typeof value==='string'){
-        const prefix=Number(value.trim().match(/^([1-8])\./)?.[1]||0)
+        const code=value.trim()
+        const prefix=Number(code.match(/^([1-8])\\./)?.[1]||0)
         if(prefix)next.dre_group=prefix
+        if(/^([1-8])\\.\\d{2}$/.test(code)){
+          next.direction=['1.01','1.02','1.03','5.01','7.03','8.01'].includes(code)?'entrada':'saida'
+        }
       }
       return next
     })
