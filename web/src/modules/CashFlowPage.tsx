@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, FileText, RefreshCw, Save, Wallet } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { usePersistentDraft } from '../lib/usePersistentDraft'
 
 const db = supabase as any
 type Activity = 'FCO' | 'FCI' | 'FCF'
 type Direction = 'entrada' | 'saida'
 type Movement = { id: string; date: string; description: string; direction: Direction; activity: Activity; amount: number; detail: string }
 type Opening = { movement_date: string; opening_balance: number; notes: string }
+type OpeningDraft = { value: string; notes: string; dirty: boolean }
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0)
 const localDate = (value: Date) => value.getFullYear() + '-' + String(value.getMonth() + 1).padStart(2, '0') + '-' + String(value.getDate()).padStart(2, '0')
 const shiftDate = (value: string, days: number) => { const date = new Date(value + 'T12:00:00'); date.setDate(date.getDate() + days); return localDate(date) }
 const dateLabel = (value: string) => new Date(value + 'T12:00:00').toLocaleDateString('pt-BR')
 const startTimestamp = (value: string) => new Date(value + 'T00:00:00-03:00').toISOString()
 const endTimestamp = (value: string) => new Date(value + 'T23:59:59.999-03:00').toISOString()
-const activityForGroup = (group: number): Activity => group === 7 ? 'FCI' : group === 8 ? 'FCF' : 'FCO'
+const activityForGroup = (group: number): Activity => group === 6 ? 'FCI' : group === 7 ? 'FCF' : 'FCO'
 
 async function fetchMovements(fromDate: string, toDate: string): Promise<Movement[]> {
   if (fromDate > toDate) return []
@@ -35,6 +37,7 @@ async function fetchMovements(fromDate: string, toDate: string): Promise<Movemen
   const settlements: Movement[] = (settlementResult.data || []).map((row: any) => {
     const entry = Array.isArray(row.financial_entries) ? row.financial_entries[0] : row.financial_entries
     const account = Array.isArray(entry?.chart_accounts) ? entry.chart_accounts[0] : entry?.chart_accounts
+    if (Number(account?.dre_group || 0) === 8) return null
     const accountLabel = account ? String(account.code || '') + ' · ' + String(account.name || '') : 'Conta financeira'
     return {
       id: 'settlement-' + row.id,
@@ -45,7 +48,7 @@ async function fetchMovements(fromDate: string, toDate: string): Promise<Movemen
       amount: Number(row.amount || 0),
       detail: accountLabel,
     }
-  })
+  }).filter((row: Movement | null): row is Movement => row !== null)
   const receipts: Movement[] = (receiptResult.data || []).map((row: any) => {
     const order = Array.isArray(row.commercial_orders) ? row.commercial_orders[0] : row.commercial_orders
     const orderNumber = order?.order_number ? String(order.order_number).padStart(5, '0') : String(row.order_id).slice(0, 8)
@@ -63,9 +66,11 @@ async function fetchMovements(fromDate: string, toDate: string): Promise<Movemen
 }
 
 export function CashFlowPage() {
-  const [selectedDate, setSelectedDate] = useState(localDate(new Date()))
-  const [openingValue, setOpeningValue] = useState('0.00')
-  const [openingNotes, setOpeningNotes] = useState('')
+  const [selectedDate, setSelectedDate] = usePersistentDraft<string>('cash-flow-selected-date',localDate(new Date()))
+  const [openingDrafts,setOpeningDrafts]=usePersistentDraft<Record<string,OpeningDraft>>('cash-flow-opening-drafts',{})
+  const currentOpeningDraft=openingDrafts[selectedDate]
+  const openingValue=currentOpeningDraft?.value??'0.00'
+  const openingNotes=currentOpeningDraft?.notes??''
   const [rows, setRows] = useState<Movement[]>([])
   const [savedOpening, setSavedOpening] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -97,8 +102,9 @@ export function CashFlowPage() {
       }
 
       const dayRows = await fetchMovements(selectedDate, selectedDate)
-      setOpeningValue(opening.toFixed(2))
-      setOpeningNotes(notes)
+      if(!openingDrafts[selectedDate]?.dirty){
+        setOpeningDrafts(current=>({...current,[selectedDate]:{value:opening.toFixed(2),notes,dirty:false}}))
+      }
       setSavedOpening(hasSavedOpening)
       setRows(dayRows)
     } catch (error) {
@@ -140,9 +146,9 @@ export function CashFlowPage() {
         updated_at: new Date().toISOString(),
       }, { onConflict: 'movement_date' })
       if (error) throw error
+      setOpeningDrafts(current=>({...current,[selectedDate]:{value:amount.toFixed(2),notes:openingNotes.trim(),dirty:false}}))
       setMessage('Caixa inicial salvo para ' + dateLabel(selectedDate) + '.')
       setSavedOpening(true)
-      await load()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Não foi possível salvar o caixa inicial.')
     } finally {
@@ -171,8 +177,8 @@ export function CashFlowPage() {
     <section className="content-card cash-flow-opening">
       <div><span className="overline">SALDO DE ABERTURA</span><h3>Caixa Inicial</h3><p>{savedOpening ? 'Saldo de abertura registrado para este dia.' : 'Informe o saldo inicial do primeiro dia. Nos dias seguintes, o sistema calcula o saldo anterior automaticamente.'}</p></div>
       <div className="cash-flow-opening-fields">
-        <label>Valor em caixa no início do dia<input type="number" min="0" step="0.01" value={openingValue} onChange={event => setOpeningValue(event.target.value)}/></label>
-        <label className="cash-flow-notes">Observação<input value={openingNotes} onChange={event => setOpeningNotes(event.target.value)} placeholder="Ex.: saldo bancário e dinheiro disponível"/></label>
+        <label>Valor em caixa no início do dia<input type="number" min="0" step="0.01" value={openingValue} disabled={loading} onChange={event => setOpeningDrafts(current=>({...current,[selectedDate]:{value:event.target.value,notes:current[selectedDate]?.notes||'',dirty:true}}))}/></label>
+        <label className="cash-flow-notes">Observação<input value={openingNotes} disabled={loading} onChange={event => setOpeningDrafts(current=>({...current,[selectedDate]:{value:current[selectedDate]?.value||'0.00',notes:event.target.value,dirty:true}}))} placeholder="Ex.: saldo bancário e dinheiro disponível"/></label>
         <button type="button" className="primary-button" onClick={() => void saveOpening()} disabled={saving || loading}><Save size={15}/>{saving ? 'Salvando...' : 'Salvar caixa inicial'}</button>
       </div>
     </section>
@@ -205,7 +211,7 @@ export function CashFlowPage() {
           </tbody></table></div>}
       </section>
     </>}
-    <div className="module-message">Classificação automática pelo Plano de Contas: grupos 1 a 6 alimentam o FCO, grupo 7 alimenta o FCI e grupo 8 alimenta o FCF. Recebimentos de parcelas de pedidos entregues entram no FCO. Para refletir o caixa real, registre as baixas e os recebimentos na data em que o dinheiro entrou ou saiu.</div>
+    <div className="module-message">Classificação automática pelo Plano de Contas: grupos 1 a 5 alimentam o FCO, grupo 6 (CAPEX) alimenta o FCI e grupo 7 (empréstimos e sócios) alimenta o FCF. O grupo 8 é reservado a transferências internas e fica fora do fluxo para não duplicar o caixa. Recebimentos de parcelas de pedidos entregues entram no FCO. Para refletir o caixa real, registre as baixas e os recebimentos na data em que o dinheiro entrou ou saiu.</div>
     {message && <div className="module-message" role="status">{message}</div>}
   </div>
 }
