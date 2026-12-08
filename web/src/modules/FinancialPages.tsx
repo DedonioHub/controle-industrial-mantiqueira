@@ -15,9 +15,9 @@ const groupNames:Record<number,string>={
   3:'Custo dos Produtos Vendidos (CPV)',
   4:'Despesas Operacionais',
   5:'Resultado Financeiro',
-  6:'Investimentos / CAPEX',
-  7:'Financiamentos e Sócios',
-  8:'Transferências internas',
+  6:'Investimentos / Não Operacionais',
+  7:'Movimentações / Caixa',
+  8:'Classificações antigas',
 }
 
 type Supplier={
@@ -60,15 +60,15 @@ function FinancePageTitle({overline,title,description,icon}:{overline:string;tit
 }
 
 type DreEntry=Entry & {chart_accounts?:Account|null;financial_suppliers?:Supplier|null}
-type DreOrder={id:string;total_amount:number}
-type DreData={sales:number;orderCount:number;entries:DreEntry[];accounts:Account[]}
+type DreOrder={id:string;total_amount:number;payment_method:string;payment_mix:any[]}
+type DreData={salesCash:number;salesCredit:number;orderCount:number;entries:DreEntry[];accounts:Account[];cpv:Record<string,number>}
 
 export function FinancePage(){
   const [from,setFrom]=usePersistentDraft('dre-period-from',startMonth())
   const [to,setTo]=usePersistentDraft('dre-period-to',isoToday())
   const [appliedFrom,setAppliedFrom]=usePersistentDraft('dre-period-applied-from',startMonth())
   const [appliedTo,setAppliedTo]=usePersistentDraft('dre-period-applied-to',isoToday())
-  const [data,setData]=useState<DreData>({sales:0,orderCount:0,entries:[],accounts:[]})
+  const [data,setData]=useState<DreData>({salesCash:0,salesCredit:0,orderCount:0,entries:[],accounts:[],cpv:{'3.01':0,'3.02':0,'3.03':0,'3.04':0,'3.05':0}})
   const [loading,setLoading]=useState(true)
   const [message,setMessage]=useState('')
 
@@ -77,29 +77,85 @@ export function FinancePage(){
     setLoading(true);setMessage('')
     const fromTs=new Date(appliedFrom+'T00:00:00-03:00').toISOString()
     const toTs=new Date(appliedTo+'T23:59:59-03:00').toISOString()
-    const [accountResult,entryResult,historyResult]=await Promise.all([
+    const [accountResult,entryResult,invoiceHistoryResult,deliveredHistoryResult,costResult,lossResult]=await Promise.all([
       db.from('chart_accounts').select('*').eq('active',true).order('code'),
       db.from('financial_entries').select('*,chart_accounts(*),financial_suppliers(*)').eq('active',true)
         .gte('competence_date',appliedFrom).lte('competence_date',appliedTo).order('competence_date'),
       db.from('commercial_order_status_history').select('order_id,changed_at')
+        .eq('new_status','faturado').order('changed_at'),
+      db.from('commercial_order_status_history').select('order_id,changed_at')
         .eq('new_status','entregue').gte('changed_at',fromTs).lte('changed_at',toTs).order('changed_at'),
+      db.from('finished_goods_movements')
+        .select('movement_date,cpv_301,cpv_302,cpv_303,cpv_304,cpv_305')
+        .eq('movement_type','order_out').gte('movement_date',appliedFrom).lte('movement_date',appliedTo),
+      db.from('stock_movements')
+        .select('quantity_kg,unit_cost,raw_materials(cpv_account_code)')
+        .eq('movement_type','exit').is('production_id',null)
+        .gte('movement_date',appliedFrom).lte('movement_date',appliedTo),
     ])
-    const error=accountResult.error||entryResult.error||historyResult.error
+    const error=accountResult.error||entryResult.error||invoiceHistoryResult.error||deliveredHistoryResult.error||costResult.error||lossResult.error
     if(error){setMessage(error.message);setLoading(false);return}
-    const dates=new Map<string,string>()
-    for(const row of historyResult.data||[])dates.set(row.order_id,row.changed_at)
-    const ids=[...dates.keys()]
+
+    // Reconhece a receita no faturamento; pedidos antigos sem histórico de faturamento
+    // usam a data de entrega como contingência histórica.
+    const invoiceDates=new Map<string,string>()
+    const allInvoicedOrderIds=new Set<string>()
+    for(const row of invoiceHistoryResult.data||[]){
+      allInvoicedOrderIds.add(row.order_id)
+      if(String(row.changed_at).slice(0,10)>=appliedFrom&&String(row.changed_at).slice(0,10)<=appliedTo){
+        invoiceDates.set(row.order_id,row.changed_at)
+      }
+    }
+    // Só usa a entrega como fallback quando o pedido legado nunca teve evento faturado.
+    for(const row of deliveredHistoryResult.data||[]){
+      if(!allInvoicedOrderIds.has(row.order_id)&&!invoiceDates.has(row.order_id)){
+        invoiceDates.set(row.order_id,row.changed_at)
+      }
+    }
+    const ids=[...invoiceDates.keys()]
     let orders:DreOrder[]=[]
     if(ids.length){
-      const result=await db.from('commercial_orders').select('id,total_amount').in('id',ids).eq('status','entregue')
+      const result=await db.from('commercial_orders')
+        .select('id,total_amount,payment_method,payment_mix')
+        .in('id',ids).in('status',['faturado','a_caminho','entregue'])
       if(result.error){setMessage(result.error.message);setLoading(false);return}
       orders=(result.data||[]) as DreOrder[]
     }
+
+    let salesCash=0
+    let salesCredit=0
+    const cashMethods=new Set(['pix','dinheiro','cartao_debito'])
+    for(const order of orders){
+      const total=Number(order.total_amount||0)
+      if(order.payment_method==='misto'&&Array.isArray(order.payment_mix)&&order.payment_mix.length){
+        let allocated=0
+        for(const part of order.payment_mix){
+          const amount=Math.max(0,Number(part.amount||0))
+          allocated+=amount
+          if(cashMethods.has(String(part.method||'')))salesCash+=amount
+          else salesCredit+=amount
+        }
+        if(allocated<total)salesCredit+=total-allocated
+      }else if(cashMethods.has(order.payment_method))salesCash+=total
+      else salesCredit+=total
+    }
+
+    const cpv:Record<string,number>={'3.01':0,'3.02':0,'3.03':0,'3.04':0,'3.05':0}
+    for(const movement of costResult.data||[]){
+      for(const code of Object.keys(cpv))cpv[code]+=Number((movement as any)['cpv_'+code.replace('.','')]||0)
+    }
+    // Saídas manuais da matéria-prima classificadas como 3.05 são perdas de produção.
+    for(const movement of lossResult.data||[]){
+      const material=Array.isArray((movement as any).raw_materials)?(movement as any).raw_materials[0]:(movement as any).raw_materials
+      if(material?.cpv_account_code==='3.05'){
+        cpv['3.05']+=Number((movement as any).quantity_kg||0)*Number((movement as any).unit_cost||0)
+      }
+    }
     setData({
-      sales:orders.reduce((sum,row)=>sum+Number(row.total_amount),0),
-      orderCount:orders.length,
+      salesCash,salesCredit,orderCount:orders.length,
       entries:(entryResult.data||[]) as DreEntry[],
       accounts:(accountResult.data||[]) as Account[],
+      cpv,
     })
     setLoading(false)
   }
@@ -133,29 +189,35 @@ export function FinancePage(){
   const incomeForCode=(code:string)=>netForCode(code)
   const sumCodes=(codes:string[],read:(code:string)=>number)=>codes.reduce((sum,code)=>sum+read(code),0)
 
-  // 1.01 is populated automatically from orders marked as delivered. Do not
-  // add manual 1.01 entries here, which could count the same sale twice.
-  const receita101=data.sales
-  const receita102=incomeForCode('1.02')
+  // 1.01 and 1.02 are derived from orders at invoicing. Do not add sales manually.
+  const receita101=data.salesCash
+  const receita102=data.salesCredit
   const receita103=incomeForCode('1.03')
   const receitaBruta=receita101+receita102+receita103
   const deducoes=sumCodes(['2.01','2.02','2.03'],expenseForCode)
   const receitaLiquida=receitaBruta-deducoes
-  const cpv=sumCodes(['3.01','3.02','3.03','3.04','3.05'],expenseForCode)
+  const cpv301=data.cpv['3.01']||0
+  const cpv302=data.cpv['3.02']||0
+  const cpv303=data.cpv['3.03']||0
+  const cpv304=data.cpv['3.04']||0
+  const cpv305=data.cpv['3.05']||0
+  const cpv=cpv301+cpv302+cpv303+cpv304+cpv305
   const lucroBruto=receitaLiquida-cpv
   const despesasOperacionais=sumCodes(['4.01','4.02','4.03','4.04'],expenseForCode)
   const ebitda=lucroBruto-despesasOperacionais
+  const resultadoNaoOperacional=netForCode('6.02')
   const receitasFinanceiras=incomeForCode('5.01')
   const juros=expenseForCode('5.02')
   const desagioBoletos=expenseForCode('5.03')
   const outrasDespesasFinanceiras=expenseForCode('5.04')
-  const lucroLiquido=ebitda+receitasFinanceiras-juros-desagioBoletos-outrasDespesasFinanceiras
+  const lucroLiquido=ebitda+resultadoNaoOperacional+receitasFinanceiras-juros-desagioBoletos-outrasDespesasFinanceiras
 
   const entradaEmprestimos=incomeForCode('7.03')
+  const entradaAntecipacaoBoletos=incomeForCode('7.05')
   const amortizacaoEmprestimos=expenseForCode('7.04')
   const investimentosCapex=expenseForCode('6.01')
   const retiradaSocios=expenseForCode('7.02')
-  const geracaoCaixa=lucroLiquido+entradaEmprestimos-amortizacaoEmprestimos-investimentosCapex-retiradaSocios
+  const geracaoCaixa=lucroLiquido+entradaEmprestimos+entradaAntecipacaoBoletos-amortizacaoEmprestimos-investimentosCapex-retiradaSocios
 
   const accountDescription=(code:string,fallback:string)=>{
     const account=data.accounts.find(item=>item.code===code)
@@ -179,7 +241,7 @@ export function FinancePage(){
         <button type="button" className="primary-button" disabled={loading||!from||!to||from>to} onClick={()=>{setAppliedFrom(from);setAppliedTo(to)}}>Aplicar período</button>
         <button type="button" className="secondary-button" disabled={loading} onClick={()=>void load()}><RefreshCw size={14} className={loading?'spin':''}/> Atualizar</button>
       </div>
-      <div className="dre-period-caption">Período: {dateLabel(appliedFrom)} a {dateLabel(appliedTo)} · {data.orderCount} pedido(s) entregue(s)</div>
+      <div className="dre-period-caption">Período: {dateLabel(appliedFrom)} a {dateLabel(appliedTo)} · {data.orderCount} pedido(s) faturado(s)</div>
       <p className="finance-draft-note">O período e os rascunhos desta tela são mantidos automaticamente ao trocar de aba.</p>
     </section>
 
@@ -190,8 +252,8 @@ export function FinancePage(){
           <section className="dre-custom-section">
             <div className="dre-custom-heading"><span>(+) RECEITA BRUTA DE VENDAS</span><small>1.01 + 1.02 + 1.03</small><strong>{money(receitaBruta)}</strong></div>
             <div className="dre-section-rows">
-              {detailLine("1.01","Vendas de produtos (pedidos entregues)",receita101,data.orderCount+" pedido(s) entregue(s) — valor integrado automaticamente")}
-              {detailLine("1.02","Outras receitas de vendas",receita102)}
+              {detailLine("1.01","Venda de ração à vista",receita101,"Pix, dinheiro e débito — pedidos faturados automaticamente")}
+              {detailLine("1.02","Venda de ração a prazo",receita102,"Boleto, crédito e parcelas — valor total reconhecido no faturamento")}
               {detailLine("1.03","Outras receitas operacionais",receita103)}
             </div>
           </section>
@@ -200,8 +262,8 @@ export function FinancePage(){
             <div className="dre-custom-heading"><span>(−) Deduções e Impostos sobre Vendas</span><small>2.01 + 2.02 + 2.03</small><strong className="negative">{money(-deducoes)}</strong></div>
             <div className="dre-section-rows">
               {detailLine("2.01","Impostos sobre vendas",-expenseForCode("2.01"))}
-              {detailLine("2.02","Devoluções de vendas",-expenseForCode("2.02"))}
-              {detailLine("2.03","Descontos e abatimentos sobre vendas",-expenseForCode("2.03"))}
+              {detailLine("2.02","Devoluções e descontos concedidos",-expenseForCode("2.02"))}
+              {detailLine("2.03","Tarifas de boletos e meios de pagamento",-expenseForCode("2.03"))}
             </div>
           </section>
           {subtotal("(=) RECEITA LÍQUIDA",receitaLiquida)}
@@ -209,11 +271,11 @@ export function FinancePage(){
           <section className="dre-custom-section">
             <div className="dre-custom-heading"><span>(−) Custo dos Produtos Vendidos — CPV</span><small>3.01 a 3.05</small><strong className="negative">{money(-cpv)}</strong></div>
             <div className="dre-section-rows">
-              {detailLine("3.01","Matéria-prima incorporada ao produto",-expenseForCode("3.01"))}
-              {detailLine("3.02","Embalagens e materiais diretos",-expenseForCode("3.02"))}
-              {detailLine("3.03","Mão de obra direta",-expenseForCode("3.03"))}
-              {detailLine("3.04","Energia e custos diretos de produção",-expenseForCode("3.04"))}
-              {detailLine("3.05","Outros custos diretos",-expenseForCode("3.05"))}
+              {detailLine("3.01","Matéria-prima — grãos, farinhas e proteínas",-cpv301,"Custo médio reconhecido quando o produto acabado sai na venda")}
+              {detailLine("3.02","Núcleos, vitaminas e aditivos",-cpv302,"Consumo vinculado à produção e reconhecido na saída do produto acabado")}
+              {detailLine("3.03","Embalagens e rótulos",-cpv303,"Consumo vinculado à produção e reconhecido na saída do produto acabado")}
+              {detailLine("3.04","Frete de compra de insumos (FOB)",-cpv304,"Somente quando incorporado ao custo médio do estoque")}
+              {detailLine("3.05","Quebras e perdas de produção",-cpv305,"Perdas vinculadas ao custo dos produtos faturados")}
             </div>
           </section>
           {subtotal("(=) LUCRO BRUTO",lucroBruto,"Margem da ração")}
@@ -221,13 +283,20 @@ export function FinancePage(){
           <section className="dre-custom-section">
             <div className="dre-custom-heading"><span>(−) Despesas Operacionais</span><small>4.01 + 4.02 + 4.03 + 4.04</small><strong className="negative">{money(-despesasOperacionais)}</strong></div>
             <div className="dre-section-rows">
-              {detailLine("4.01","Despesas administrativas",-expenseForCode("4.01"))}
-              {detailLine("4.02","Despesas comerciais",-expenseForCode("4.02"))}
+              {detailLine("4.01","Despesas de produção (indiretas)",-expenseForCode("4.01"))}
+              {detailLine("4.02","Despesas comerciais e logística",-expenseForCode("4.02"))}
               {detailLine("4.03","Despesas com pessoal",-expenseForCode("4.03"))}
-              {detailLine("4.04","Despesas operacionais da fábrica",-expenseForCode("4.04"))}
+              {detailLine("4.04","Despesas administrativas",-expenseForCode("4.04"))}
             </div>
           </section>
           {subtotal("(=) LUCRO OPERACIONAL (EBITDA)",ebitda,"Lucro da operação da fábrica")}
+
+          <section className="dre-custom-section">
+            <div className="dre-custom-heading"><span>(+) / (−) Receitas e Despesas Não Operacionais</span><small>6.02</small><strong className={resultadoNaoOperacional>=0?'positive':'negative'}>{money(resultadoNaoOperacional)}</strong></div>
+            <div className="dre-section-rows">
+              {detailLine("6.02","Receitas / despesas não operacionais",resultadoNaoOperacional)}
+            </div>
+          </section>
 
           <section className="dre-custom-section">
             <div className="dre-custom-heading"><span>Resultado Financeiro</span><small>5.01 a 5.04</small><strong className={receitasFinanceiras-juros-desagioBoletos-outrasDespesasFinanceiras>=0?'positive':'negative'}>{money(receitasFinanceiras-juros-desagioBoletos-outrasDespesasFinanceiras)}</strong></div>
@@ -241,17 +310,18 @@ export function FinancePage(){
           <div className="dre-total-row net"><span>(=) LUCRO LÍQUIDO DO EXERCÍCIO</span><strong>{money(lucroLiquido)}</strong></div>
 
           <section className="dre-custom-section cash-generation-section">
-            <div className="dre-custom-heading"><span>Movimentações de financiamento e investimento</span><small>Não alteram o lucro líquido</small><strong>{money(entradaEmprestimos-amortizacaoEmprestimos-investimentosCapex-retiradaSocios)}</strong></div>
+            <div className="dre-custom-heading"><span>Movimentações de financiamento e investimento</span><small>Não alteram o lucro líquido</small><strong>{money(entradaEmprestimos+entradaAntecipacaoBoletos-amortizacaoEmprestimos-investimentosCapex-retiradaSocios)}</strong></div>
             <div className="dre-section-rows">
               {detailLine("7.03","Entrada de empréstimos",entradaEmprestimos)}
-              {detailLine("7.04","Amortização de empréstimos",-amortizacaoEmprestimos)}
+              {detailLine("7.05","Antecipação de boletos — principal",entradaAntecipacaoBoletos)}
+              {detailLine("7.04","Amortização de empréstimos — principal",-amortizacaoEmprestimos)}
               {detailLine("6.01","Investimentos / CAPEX",-investimentosCapex)}
-              {detailLine("7.02","Retirada de sócios",-retiradaSocios)}
+              {detailLine("7.02","Aporte / retirada de sócios",-retiradaSocios)}
             </div>
           </section>
           <div className="dre-result-final cash-generation-final"><span>(=) GERAÇÃO DE CAIXA FINAL DO MÊS</span><strong>{money(geracaoCaixa)}</strong></div>
         </div>
-        <div className="dre-footnote">As vendas da conta 1.01 são calculadas automaticamente pelos pedidos marcados como Entregue; por isso, não lance essas mesmas vendas manualmente em Contas. As demais receitas, deduções, custos, despesas, juros, taxas, empréstimos, amortizações, investimentos e retiradas devem ser classificadas no Plano de Contas e lançadas com a data de competência correta. O CPV (3.01 a 3.05) depende dos lançamentos informados e ainda não é calculado automaticamente a partir das baixas de estoque da produção.</div>
+        <div className="dre-footnote">As vendas 1.01 (à vista) e 1.02 (a prazo) são apuradas automaticamente na data do faturamento do pedido; não lance essas vendas novamente em Contas. A compra de matéria-prima, aditivos e embalagens permanece no estoque e não vira despesa imediata. O CPV é reconhecido na DRE quando o produto acabado sai do estoque por faturamento, usando o custo médio dos consumos registrados na produção. Fretes de compra devem ser incorporados ao custo médio do estoque. Impostos, devoluções, despesas operacionais, resultado financeiro, receitas/despesas não operacionais, financiamentos e investimentos continuam sendo lançados pelo Plano de Contas.</div>
         {message&&<div className="notice">{message}</div>}
       </section>
     )}
@@ -375,7 +445,7 @@ export function ChartAccountsPage(){
         const prefix=Number(code.match(/^([1-8])\./)?.[1]||0)
         if(prefix)next.dre_group=prefix
         if(/^([1-8])\.\d{2}$/.test(code)){
-          next.direction=['1.01','1.02','1.03','5.01','7.03','8.01'].includes(code)?'entrada':'saida'
+          next.direction=['1.01','1.02','1.03','5.01','6.02','7.03','7.05'].includes(code)?'entrada':'saida'
         }
       }
       return next
@@ -555,7 +625,7 @@ export function FinancialEntriesPage(){
       {!showForm?<button className="primary-button" type="button" onClick={()=>{setForm(emptyEntry());setEditingId(null);setShowForm(true)}}><Plus size={15}/> Nova conta</button>:<form className="finance-form" onSubmit={save}>
         <div className="finance-form-grid">
           <label>Tipo<select value={form.entry_type} onChange={e=>change('entry_type',e.target.value as 'entrada'|'saida')}><option value="saida">Despesa / Conta a pagar</option><option value="entrada">Receita / Conta a receber</option></select></label>
-          <label className="span-2">Plano de contas<select value={form.account_id} onChange={e=>change('account_id',e.target.value)} required><option value="">Selecione a classificação</option>{accounts.filter(a=>a.code!=='1.01').map(a=><option key={a.id} value={a.id}>{a.code} · {a.name} — {a.dre_group}. {groupNames[a.dre_group]}</option>)}</select></label>
+          <label className="span-2">Plano de contas<select value={form.account_id} onChange={e=>change('account_id',e.target.value)} required><option value="">Selecione a classificação</option>{accounts.filter(a=>!['1.01','1.02'].includes(a.code)).map(a=><option key={a.id} value={a.id}>{a.code} · {a.name} — {a.dre_group}. {groupNames[a.dre_group]}</option>)}</select></label>
           <label>Fornecedor<select value={form.supplier_id} onChange={e=>change('supplier_id',e.target.value)}><option value="">Sem fornecedor</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.trade_name||s.legal_name}</option>)}</select></label>
           <label className="span-2">Descrição<input value={form.description} onChange={e=>change('description',e.target.value)} placeholder="Ex.: Energia elétrica, aluguel..." required/></label>
           <label>Documento / NF<input value={form.document_number} onChange={e=>change('document_number',e.target.value)}/></label>
@@ -565,7 +635,7 @@ export function FinancialEntriesPage(){
           <label>Valor (R$)<input type="number" min="0.01" step="0.01" value={form.amount} onChange={e=>change('amount',e.target.value)} required/></label>
           <label className="span-3">Observações<textarea rows={2} value={form.notes} onChange={e=>change('notes',e.target.value)}/></label>
         </div>
-        <div className="finance-form-actions"><span className="form-hint">Rascunho salvo automaticamente neste navegador. 1.01 é preenchida pelos pedidos entregues; as demais contas usam a data de competência. A baixa registra quando o dinheiro entrou ou saiu.</span><div><button type="button" className="secondary-button" onClick={reset}>Cancelar</button><button className="primary-button" disabled={saving}><Save size={15}/>{saving?'Salvando...':editingId?'Salvar alterações':'Cadastrar conta'}</button></div></div>
+        <div className="finance-form-actions"><span className="form-hint">Rascunho salvo automaticamente. Vendas 1.01/1.02 são preenchidas pelos pedidos faturados. Compras de estoque são reconhecidas na DRE somente quando o produto acabado sai na venda.</span><div><button type="button" className="secondary-button" onClick={reset}>Cancelar</button><button className="primary-button" disabled={saving}><Save size={15}/>{saving?'Salvando...':editingId?'Salvar alterações':'Cadastrar conta'}</button></div></div>
       </form>}
     </section>
 

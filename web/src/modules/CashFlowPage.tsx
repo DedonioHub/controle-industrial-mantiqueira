@@ -9,10 +9,15 @@ type Direction = 'entrada' | 'saida'
 type Movement = { id: string; date: string; description: string; direction: Direction; activity: Activity; amount: number; detail: string }
 type Opening = { movement_date: string; opening_balance: number; notes: string }
 type OpeningDraft = { value: string; notes: string; dirty: boolean }
+type StockOutMovement = {
+  id:string;quantity_bags:number;cpv_301:number;cpv_302:number;cpv_303:number;cpv_304:number;cpv_305:number
+  products:{name:string}|null
+}
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0)
 const localDate = (value: Date) => value.getFullYear() + '-' + String(value.getMonth() + 1).padStart(2, '0') + '-' + String(value.getDate()).padStart(2, '0')
 const shiftDate = (value: string, days: number) => { const date = new Date(value + 'T12:00:00'); date.setDate(date.getDate() + days); return localDate(date) }
 const dateLabel = (value: string) => new Date(value + 'T12:00:00').toLocaleDateString('pt-BR')
+const number = (value:number) => new Intl.NumberFormat('pt-BR',{maximumFractionDigits:0}).format(value||0)
 const startTimestamp = (value: string) => new Date(value + 'T00:00:00-03:00').toISOString()
 const endTimestamp = (value: string) => new Date(value + 'T23:59:59.999-03:00').toISOString()
 const activityForGroup = (group: number): Activity => group === 6 ? 'FCI' : group === 7 ? 'FCF' : 'FCO'
@@ -37,7 +42,7 @@ async function fetchMovements(fromDate: string, toDate: string): Promise<Movemen
   const settlements: Movement[] = (settlementResult.data || []).map((row: any) => {
     const entry = Array.isArray(row.financial_entries) ? row.financial_entries[0] : row.financial_entries
     const account = Array.isArray(entry?.chart_accounts) ? entry.chart_accounts[0] : entry?.chart_accounts
-    if (Number(account?.dre_group || 0) === 8) return null
+    if (account?.code === '7.01' || Number(account?.dre_group || 0) === 8) return null
     const accountLabel = account ? String(account.code || '') + ' · ' + String(account.name || '') : 'Conta financeira'
     return {
       id: 'settlement-' + row.id,
@@ -72,6 +77,8 @@ export function CashFlowPage() {
   const openingValue=currentOpeningDraft?.value??'0.00'
   const openingNotes=currentOpeningDraft?.notes??''
   const [rows, setRows] = useState<Movement[]>([])
+  const [stockOutRows,setStockOutRows]=useState<StockOutMovement[]>([])
+  const [dailyInvoicedSales,setDailyInvoicedSales]=useState({count:0,total:0})
   const [savedOpening, setSavedOpening] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -101,7 +108,29 @@ export function CashFlowPage() {
         opening = Number(previous.opening_balance || 0) + carryRows.reduce((sum, row) => sum + (row.direction === 'entrada' ? row.amount : -row.amount), 0)
       }
 
-      const dayRows = await fetchMovements(selectedDate, selectedDate)
+      const [dayRows,stockResult,invoiceHistoryResult] = await Promise.all([
+        fetchMovements(selectedDate, selectedDate),
+        db.from('finished_goods_movements')
+          .select('id,quantity_bags,cpv_301,cpv_302,cpv_303,cpv_304,cpv_305,products(name)')
+          .eq('movement_type','order_out').eq('movement_date',selectedDate).order('created_at'),
+        db.from('commercial_order_status_history').select('order_id')
+          .eq('new_status','faturado')
+          .gte('changed_at',startTimestamp(selectedDate)).lte('changed_at',endTimestamp(selectedDate)),
+      ])
+      if(stockResult.error)throw stockResult.error
+      if(invoiceHistoryResult.error)throw invoiceHistoryResult.error
+      const invoiceIds=[...new Set((invoiceHistoryResult.data||[]).map((row:any)=>row.order_id))]
+      let invoiceTotal=0
+      let invoiceCount=0
+      if(invoiceIds.length){
+        const invoiceOrdersResult=await db.from('commercial_orders').select('id,total_amount')
+          .in('id',invoiceIds).in('status',['faturado','a_caminho','entregue'])
+        if(invoiceOrdersResult.error)throw invoiceOrdersResult.error
+        invoiceTotal=(invoiceOrdersResult.data||[]).reduce((sum:any,row:any)=>sum+Number(row.total_amount||0),0)
+        invoiceCount=(invoiceOrdersResult.data||[]).length
+      }
+      setStockOutRows((stockResult.data||[]) as StockOutMovement[])
+      setDailyInvoicedSales({count:invoiceCount,total:invoiceTotal})
       if(!openingDrafts[selectedDate]?.dirty){
         setOpeningDrafts(current=>({...current,[selectedDate]:{value:opening.toFixed(2),notes,dirty:false}}))
       }
@@ -129,6 +158,8 @@ export function CashFlowPage() {
   const variation = totals.FCO.saldo + totals.FCI.saldo + totals.FCF.saldo
   const opening = Math.max(0, Number(openingValue) || 0)
   const closing = opening + variation
+  const stockCpvTotal=stockOutRows.reduce((sum,row)=>sum+Number(row.cpv_301||0)+Number(row.cpv_302||0)+Number(row.cpv_303||0)+Number(row.cpv_304||0)+Number(row.cpv_305||0),0)
+  const stockBagsTotal=stockOutRows.reduce((sum,row)=>sum+Number(row.quantity_bags||0),0)
 
   async function saveOpening() {
     const amount = Number(openingValue)
@@ -210,8 +241,26 @@ export function CashFlowPage() {
             </tr>)}
           </tbody></table></div>}
       </section>
+
+      <section className="content-card cash-flow-detail">
+        <div className="module-card-title"><div><span className="overline">INTEGRAÇÃO COM A DRE E VENDAS</span><h2>Vendas faturadas no dia</h2><p>Valor reconhecido na DRE por competência comercial. Não é somado ao caixa até que o recebimento seja confirmado nas parcelas.</p></div></div>
+        <div className="cash-flow-line"><strong>{dailyInvoicedSales.count} pedido(s) faturado(s)</strong><b>{money(dailyInvoicedSales.total)}</b></div>
+      </section>
+
+      <section className="content-card cash-flow-detail">
+        <div className="module-card-title"><div><span className="overline">BAIXA DE PRODUTOS ACABADOS</span><h2>CPV reconhecido na DRE</h2><p>Saídas de estoque causadas pelo faturamento. Este custo afeta o resultado da DRE, mas não é uma saída de dinheiro no dia.</p></div></div>
+        <div className="cash-flow-line"><strong>{number(stockBagsTotal)} saco(s) baixado(s) do estoque</strong><b>{money(stockCpvTotal)}</b></div>
+        {stockOutRows.length===0 ? <div className="module-empty">Nenhuma baixa de produto acabado nesta data.</div> :
+          <div className="table-scroll"><table className="module-table"><thead><tr><th>Produto</th><th>Sacos</th><th>CPV 3.01</th><th>CPV 3.02</th><th>CPV 3.03</th><th>CPV 3.04</th><th>CPV 3.05</th><th>Total CPV</th></tr></thead><tbody>
+            {stockOutRows.map(row=>{
+              const total=Number(row.cpv_301||0)+Number(row.cpv_302||0)+Number(row.cpv_303||0)+Number(row.cpv_304||0)+Number(row.cpv_305||0)
+              const product=Array.isArray(row.products)?row.products[0]:row.products
+              return <tr key={row.id}><td><strong>{product?.name||'Produto acabado'}</strong></td><td>{number(Number(row.quantity_bags||0))}</td><td>{money(Number(row.cpv_301||0))}</td><td>{money(Number(row.cpv_302||0))}</td><td>{money(Number(row.cpv_303||0))}</td><td>{money(Number(row.cpv_304||0))}</td><td>{money(Number(row.cpv_305||0))}</td><td><strong>{money(total)}</strong></td></tr>
+            })}
+          </tbody></table></div>}
+      </section>
     </>}
-    <div className="module-message">Classificação automática pelo Plano de Contas: grupos 1 a 5 alimentam o FCO, grupo 6 (CAPEX) alimenta o FCI e grupo 7 (empréstimos e sócios) alimenta o FCF. O grupo 8 é reservado a transferências internas e fica fora do fluxo para não duplicar o caixa. Recebimentos de parcelas de pedidos entregues entram no FCO. Para refletir o caixa real, registre as baixas e os recebimentos na data em que o dinheiro entrou ou saiu.</div>
+    <div className="module-message">DFC em regime de caixa: somente baixas efetivas de contas e parcelas realmente recebidas entram no movimento. Pagamentos de compras de estoque aparecem no FCO quando são pagos, mas não viram despesa da DRE nesse momento. O custo dos produtos é reconhecido na DRE quando o estoque acabado é baixado pelo faturamento do pedido. CAPEX e venda de imobilizado ficam no FCI; empréstimos e sócios no FCF. A conta 7.01 (transferências entre contas próprias) e as contas antigas do grupo 8 são excluídas para não duplicar o caixa.</div>
     {message && <div className="module-message" role="status">{message}</div>}
   </div>
 }
