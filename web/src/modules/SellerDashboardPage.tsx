@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
-import { AlertCircle, CheckCircle2, ChevronDown, CircleDollarSign, Edit3, MessageSquareWarning, RefreshCw, Repeat2, Save, Search, Target, Trash2, Users, X } from 'lucide-react'
+import { AlertCircle, CheckCircle2, ChevronDown, CircleDollarSign, Edit3, MessageSquareWarning, RefreshCw, Repeat2, Save, Search, Target, Trash2, Users } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 const db=supabase as any
@@ -14,7 +14,6 @@ const previousMonth=(month:string)=>{const [y,m]=month.split('-').map(Number);co
 const dateLabel=(value:string|null|undefined)=>value?new Date(value.slice(0,10)+'T12:00:00').toLocaleDateString('pt-BR'):'—'
 const monthLabel=(value:string)=>new Date(value+'-01T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'})
 const timestampDate=(value:string)=>value.slice(0,10)
-const errorText=(error:unknown,fallback:string)=>error instanceof Error?error.message:fallback
 
 type Seller={id:string;full_name:string;active:boolean;email?:string;phone?:string}
 type Client={id:string;name:string;trade_name:string;document?:string;phone?:string;whatsapp?:string;email?:string;city?:string;state?:string;active?:boolean}
@@ -115,7 +114,6 @@ export default function SellerDashboardPage(){
   const installmentCommission=useMemo(()=>{
     const paidByOrder=new Map<string,number>()
     const commissionPaidByOrder=new Map<string,number>()
-    const paidThisMonth=new Map<string,number>()
     const commissionByMonth=new Map<string,number>()
     const commissionByReceivedDate=new Map<string,number>()
     for(const installment of installments){
