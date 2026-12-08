@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
 /**
@@ -18,25 +18,29 @@ export function usePersistentDraft<T>(key: string, initialValue: T): [T, Dispatc
     }
   })
 
+  const valueRef = useRef(value)
+  valueRef.current = value
+
   const setPersistentValue = useCallback<Dispatch<SetStateAction<T>>>((update) => {
-    setValue(current => {
-      const next = typeof update === 'function'
-        ? (update as (previous: T) => T)(current)
-        : update
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next))
-      } catch {
-        // Keep the form usable if storage is unavailable or full.
-      }
-      return next
-    })
+    const next = typeof update === 'function'
+      ? (update as (previous: T) => T)(valueRef.current)
+      : update
+    valueRef.current = next
+    try {
+      if (typeof window !== 'undefined') window.localStorage.setItem(storageKey, JSON.stringify(next))
+    } catch {
+      // Keep the form usable if storage is unavailable or full.
+    }
+    setValue(next)
   }, [storageKey])
 
   useEffect(() => {
     function syncFromAnotherTab(event: StorageEvent) {
       if (event.key !== storageKey || event.newValue === null) return
       try {
-        setValue(JSON.parse(event.newValue) as T)
+        const next=JSON.parse(event.newValue) as T
+        valueRef.current=next
+        setValue(next)
       } catch {
         // Ignore malformed data written by another browser tab.
       }
