@@ -818,7 +818,7 @@ function App() {
               <span className="overline">PRÓXIMA ETAPA DO PROJETO</span>
               <h2>Módulo em preparação</h2>
               <p>O espaço de <strong>{activePage}</strong> já está reservado. Vamos implementar as funções em etapas e liberar o acesso quando estiverem prontas.</p>
-              <button type="button" className="secondary-button" onClick={() => setActivePage('Painel da Produção')}>Voltar à visão geral</button>
+              <button type="button" className="secondary-button" onClick={() => setActivePage('Painel da Produção')}>Voltar ao Painel da Produção</button>
             </section>
           )}
 
