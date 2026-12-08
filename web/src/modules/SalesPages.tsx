@@ -260,7 +260,7 @@ export function SalesSummaryPage() {
   const repeatRate=orders.length?repeatOrders/orders.length*100:0
 
   const bySeller=useMemo(()=>{
-    const map=new Map<string,SaleAggregate&{monthly:Record<string,{orders:number;revenue:number}>}>()
+    const map=new Map<string,SaleAggregate&{commissionReleased:number;commissionPending:number;monthly:Record<string,{orders:number;revenue:number}>}>()
     for(const order of orders){
       const key=order.seller_id||'unassigned'
       const current=map.get(key)||{client_id:'',seller_id:order.seller_id,order_count:0,revenue:0,commission:0,commissionReleased:0,commissionPending:0,last_date:'',monthly:{}}
