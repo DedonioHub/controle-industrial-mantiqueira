@@ -105,7 +105,7 @@ export function CashFlowPage() {
       if(!openingDrafts[selectedDate]?.dirty){
         setOpeningDrafts(current=>({...current,[selectedDate]:{value:opening.toFixed(2),notes,dirty:false}}))
       }
-      setSavedOpening(hasSavedOpening)
+      setSavedOpening(hasSavedOpening&&!openingDrafts[selectedDate]?.dirty)
       setRows(dayRows)
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Não foi possível carregar o fluxo de caixa.')
@@ -177,8 +177,8 @@ export function CashFlowPage() {
     <section className="content-card cash-flow-opening">
       <div><span className="overline">SALDO DE ABERTURA</span><h3>Caixa Inicial</h3><p>{savedOpening ? 'Saldo de abertura registrado para este dia.' : 'Informe o saldo inicial do primeiro dia. Nos dias seguintes, o sistema calcula o saldo anterior automaticamente.'}</p></div>
       <div className="cash-flow-opening-fields">
-        <label>Valor em caixa no início do dia<input type="number" min="0" step="0.01" value={openingValue} disabled={loading} onChange={event => setOpeningDrafts(current=>({...current,[selectedDate]:{value:event.target.value,notes:current[selectedDate]?.notes||'',dirty:true}}))}/></label>
-        <label className="cash-flow-notes">Observação<input value={openingNotes} disabled={loading} onChange={event => setOpeningDrafts(current=>({...current,[selectedDate]:{value:current[selectedDate]?.value||'0.00',notes:event.target.value,dirty:true}}))} placeholder="Ex.: saldo bancário e dinheiro disponível"/></label>
+        <label>Valor em caixa no início do dia<input type="number" min="0" step="0.01" value={openingValue} disabled={loading} onChange={event => {setOpeningDrafts(current=>({...current,[selectedDate]:{value:event.target.value,notes:current[selectedDate]?.notes||'',dirty:true}}));setSavedOpening(false)}}/></label>
+        <label className="cash-flow-notes">Observação<input value={openingNotes} disabled={loading} onChange={event => {setOpeningDrafts(current=>({...current,[selectedDate]:{value:current[selectedDate]?.value||'0.00',notes:event.target.value,dirty:true}}));setSavedOpening(false)}} placeholder="Ex.: saldo bancário e dinheiro disponível"/></label>
         <button type="button" className="primary-button" onClick={() => void saveOpening()} disabled={saving || loading}><Save size={15}/>{saving ? 'Salvando...' : 'Salvar caixa inicial'}</button>
       </div>
     </section>
