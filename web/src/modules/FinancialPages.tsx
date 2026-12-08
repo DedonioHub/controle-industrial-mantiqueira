@@ -5,7 +5,6 @@ import { usePersistentDraft } from '../lib/usePersistentDraft'
 
 const db=supabase as any
 const money=(v:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v||0)
-const qty=(v:number)=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(v||0)
 const isoToday=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const startMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'}
 const dateLabel=(v:string|null|undefined)=>v?new Date(v.slice(0,10)+'T12:00:00').toLocaleDateString('pt-BR'):'—'
