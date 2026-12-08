@@ -77,7 +77,7 @@ export function FinancePage(){
     setLoading(true);setMessage('')
     const fromTs=new Date(appliedFrom+'T00:00:00-03:00').toISOString()
     const toTs=new Date(appliedTo+'T23:59:59-03:00').toISOString()
-    const [accountResult,entryResult,invoiceHistoryResult,deliveredHistoryResult,costResult]=await Promise.all([
+    const [accountResult,entryResult,invoiceHistoryResult,deliveredHistoryResult,costResult,lossResult]=await Promise.all([
       db.from('chart_accounts').select('*').eq('active',true).order('code'),
       db.from('financial_entries').select('*,chart_accounts(*),financial_suppliers(*)').eq('active',true)
         .gte('competence_date',appliedFrom).lte('competence_date',appliedTo).order('competence_date'),
@@ -88,8 +88,12 @@ export function FinancePage(){
       db.from('finished_goods_movements')
         .select('movement_date,cpv_301,cpv_302,cpv_303,cpv_304,cpv_305')
         .eq('movement_type','order_out').gte('movement_date',appliedFrom).lte('movement_date',appliedTo),
+      db.from('stock_movements')
+        .select('quantity_kg,unit_cost,raw_materials(cpv_account_code)')
+        .eq('movement_type','exit').is('production_id',null)
+        .gte('movement_date',appliedFrom).lte('movement_date',appliedTo),
     ])
-    const error=accountResult.error||entryResult.error||invoiceHistoryResult.error||deliveredHistoryResult.error||costResult.error
+    const error=accountResult.error||entryResult.error||invoiceHistoryResult.error||deliveredHistoryResult.error||costResult.error||lossResult.error
     if(error){setMessage(error.message);setLoading(false);return}
 
     // Reconhece a receita no faturamento; pedidos antigos sem histórico de faturamento
@@ -139,6 +143,13 @@ export function FinancePage(){
     const cpv:Record<string,number>={'3.01':0,'3.02':0,'3.03':0,'3.04':0,'3.05':0}
     for(const movement of costResult.data||[]){
       for(const code of Object.keys(cpv))cpv[code]+=Number((movement as any)['cpv_'+code.replace('.','')]||0)
+    }
+    // Saídas manuais da matéria-prima classificadas como 3.05 são perdas de produção.
+    for(const movement of lossResult.data||[]){
+      const material=Array.isArray((movement as any).raw_materials)?(movement as any).raw_materials[0]:(movement as any).raw_materials
+      if(material?.cpv_account_code==='3.05'){
+        cpv['3.05']+=Number((movement as any).quantity_kg||0)*Number((movement as any).unit_cost||0)
+      }
     }
     setData({
       salesCash,salesCredit,orderCount:orders.length,
