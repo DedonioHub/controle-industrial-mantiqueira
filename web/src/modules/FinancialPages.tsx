@@ -308,7 +308,7 @@ export function ChartAccountsPage(){
   const [showArchived,setShowArchived]=useState(false)
   const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [message,setMessage]=useState('')
   async function load(){
-    setLoading(true);const {data,error}=await db.from('chart_accounts').select('*').order('code')
+    setLoading(true);const {data,error}=await db.from('chart_accounts').select('*').order('created_at',{ascending:false})
     if(error)setMessage(error.message);else setRows((data||[]) as Account[])
     setLoading(false)
   }
@@ -464,7 +464,7 @@ export function FinancialEntriesPage(){
       const {error}=await db.rpc('settle_financial_entry',{p_entry_id:row.id,p_settlement_date:settlementDate,p_amount:amount,p_description:settlementDescription})
       if(error)throw error
       setMessage('Baixa registrada.')
-      setSettlingId(null);setSettlementDescription('');await load()
+      setSettlingId(null);setSettlementAmount('');setSettlementDescription('');await load()
     }catch(e){setMessage(errorText(e,'Não foi possível registrar a baixa.'))}
     finally{setSaving(false)}
   }
@@ -523,7 +523,7 @@ export function FinancialEntriesPage(){
           <td><strong>{accountName(row.account_id)}</strong><small className="cell-subtitle">{row.description}</small></td>
           <td>{supplierName(row.supplier_id)}</td><td>{money(Number(row.amount))}</td><td>{money(remaining)}</td>
           <td><span className={'table-status '+statusClass}>{status}</span>{paid>0&&<small className="cell-subtitle">Baixado: {money(paid)}</small>}</td>
-          <td><div className="table-actions"><button type="button" className="small-action" onClick={()=>setSettlingId(settlingId===row.id?null:row.id)} disabled={remaining<=0.01}><Check size={13}/> Baixar</button><button type="button" className="small-action" onClick={()=>edit(row)}><Edit3 size={13}/> Editar</button><button type="button" className="icon-button danger-button" onClick={()=>void remove(row)} title="Excluir"><Trash2 size={13}/></button></div>
+          <td><div className="table-actions"><button type="button" className="small-action" onClick={()=>{setSettlingId(settlingId===row.id?null:row.id);setSettlementAmount(String(remaining.toFixed(2)));setSettlementDate(isoToday())}} disabled={remaining<=0.01}><Check size={13}/> Baixar</button><button type="button" className="small-action" onClick={()=>edit(row)}><Edit3 size={13}/> Editar</button><button type="button" className="icon-button danger-button" onClick={()=>void remove(row)} title="Excluir"><Trash2 size={13}/></button></div>
             {settlingId===row.id&&<div className="finance-settlement-box">
               <strong>Registrar baixa · Saldo {money(remaining)}</strong>
               <div className="finance-settlement-fields"><label>Data<input type="date" value={settlementDate} onChange={e=>setSettlementDate(e.target.value)}/></label><label>Valor<input type="number" min="0.01" max={remaining} step="0.01" value={settlementAmount||String(remaining.toFixed(2))} onChange={e=>setSettlementAmount(e.target.value)}/></label></div>
