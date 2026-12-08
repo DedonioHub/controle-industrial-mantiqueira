@@ -165,12 +165,12 @@ export default function FinancialDashboardPage() {
       <section className="finance-dashboard-lists">
         <article className="content-card finance-dashboard-list">
           <div className="module-card-title"><div><span className="overline">COMPROMISSOS</span><h2>Contas a pagar esta semana</h2></div></div>
-          {payable.length === 0 ? <div className="module-empty">Nenhuma conta a pagar com vencimento nesta semana.</div> : payable.map(row => <div className="finance-dashboard-row" key={row.id}><span><strong>{row.description}</strong><small>Vencimento {dateLabel(row.due_date)}</small></span><b>{money(row.amount)}</b></div>)}
+          {payable.length === 0 ? <div className="module-empty">Nenhuma conta a pagar com vencimento nesta semana.</div> : payable.map(row => <div className="finance-dashboard-row" key={row.id}><span><strong>{row.description}</strong><small>Vencimento {dateLabel(row.due_date)}</small></span><b>{money(row.remaining)}</b></div>)}
         </article>
         <article className="content-card finance-dashboard-list">
           <div className="module-card-title"><div><span className="overline">RECEBIMENTOS</span><h2>Contas a receber esta semana</h2></div></div>
           {receivableEntries.length + receivableInstallments.length === 0 ? <div className="module-empty">Nenhum recebimento previsto nesta semana.</div> : <>
-            {receivableEntries.map(row => <div className="finance-dashboard-row" key={row.id}><span><strong>{row.description}</strong><small>Vencimento {dateLabel(row.due_date)} · Conta financeira</small></span><b>{money(row.amount)}</b></div>)}
+            {receivableEntries.map(row => <div className="finance-dashboard-row" key={row.id}><span><strong>{row.description}</strong><small>Vencimento {dateLabel(row.due_date)} · Conta financeira</small></span><b>{money(row.remaining)}</b></div>)}
             {receivableInstallments.map(row => <div className="finance-dashboard-row" key={row.id}><span><strong>Pedido · parcela {row.installment_number}</strong><small>Vencimento {dateLabel(row.due_date)} · {row.payment_method}</small></span><b>{money(row.amount)}</b></div>)}
           </>}
         </article>
