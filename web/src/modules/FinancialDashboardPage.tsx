@@ -18,7 +18,7 @@ async function fetchCashMovements(fromDate: string, toDate: string): Promise<Cas
   if (fromDate > toDate) return []
   const [settlementResult, receiptResult] = await Promise.all([
     db.from('financial_settlements')
-      .select('id,settlement_date,amount,financial_entries!inner(entry_type,active)')
+      .select('id,settlement_date,amount,financial_entries!inner(entry_type,active,chart_accounts(dre_group))')
       .eq('financial_entries.active', true)
       .gte('settlement_date', fromDate).lte('settlement_date', toDate),
     db.from('commercial_order_installments')
@@ -28,11 +28,16 @@ async function fetchCashMovements(fromDate: string, toDate: string): Promise<Cas
   ])
   if (settlementResult.error) throw settlementResult.error
   if (receiptResult.error) throw receiptResult.error
-  const settlements: CashMovement[] = (settlementResult.data || []).map((row: any) => ({
-    date: row.settlement_date,
-    direction: row.financial_entries?.entry_type === 'entrada' ? 'entrada' : 'saida',
-    amount: Number(row.amount || 0),
-  }))
+  const settlements: CashMovement[] = (settlementResult.data || []).map((row: any) => {
+    const entry=Array.isArray(row.financial_entries)?row.financial_entries[0]:row.financial_entries
+    const account=Array.isArray(entry?.chart_accounts)?entry.chart_accounts[0]:entry?.chart_accounts
+    if(Number(account?.dre_group||0)===8)return null
+    return {
+      date: row.settlement_date,
+      direction: entry?.entry_type === 'entrada' ? 'entrada' : 'saida',
+      amount: Number(row.amount || 0),
+    }
+  }).filter((row: CashMovement|null): row is CashMovement => row!==null)
   const receipts: CashMovement[] = (receiptResult.data || []).map((row: any) => ({
     date: String(row.received_at).slice(0, 10),
     direction: 'entrada',

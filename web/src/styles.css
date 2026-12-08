@@ -1090,3 +1090,27 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .cash-flow-basis { font-size:8px; text-align:right; }
   .cash-flow-statement-heading { align-items:flex-start; flex-direction:column; }
 }
+
+
+/* DRE personalizada Mantiqueira */
+.dre-custom-section { overflow:hidden; margin:7px 0; border:1px solid rgba(220,178,72,.12); border-radius:7px; background:rgba(220,178,72,.018); }
+.dre-custom-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 12px; padding:11px 13px; background:rgba(220,178,72,.055); color:#eadcb9; }
+.dre-custom-heading > span { font:800 10px 'Manrope',sans-serif; }
+.dre-custom-heading > small { grid-column:1; color:#9e9278; font-size:8px; }
+.dre-custom-heading > strong { grid-column:2; grid-row:1/3; color:#f0d27a; font:800 11px 'Manrope',sans-serif; white-space:nowrap; }
+.dre-custom-heading > strong.negative { color:#dd957b; }
+.dre-custom-section .dre-section-rows { padding:2px 12px 8px; }
+.dre-custom-line > span > strong { color:#d4c8a9; font-size:9px; font-weight:600; }
+.dre-total-row.subtotal { display:flex; flex-wrap:wrap; }
+.dre-total-row.subtotal > span { display:flex; flex-direction:column; gap:3px; }
+.dre-total-row.subtotal small { color:inherit; opacity:.7; font-size:8px; font-weight:600; }
+.cash-generation-section { border-color:rgba(130,170,210,.18); }
+.cash-generation-section .dre-custom-heading { background:rgba(90,125,165,.08); }
+.dre-result-final.cash-generation-final { background:#172637; }
+.finance-draft-note { margin:9px 0 0; color:#9e9278; font-size:8px; line-height:1.5; }
+
+@media(max-width:600px) {
+  .dre-custom-heading { padding:9px 9px; gap:4px 7px; }
+  .dre-custom-heading > span { font-size:9px; }
+  .dre-custom-section .dre-section-rows { padding-left:8px; padding-right:8px; }
+}
