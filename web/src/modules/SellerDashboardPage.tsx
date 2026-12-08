@@ -17,7 +17,7 @@ const timestampDate=(value:string)=>value.slice(0,10)
 const errorText=(error:unknown,fallback:string)=>error instanceof Error?error.message:fallback
 
 type Seller={id:string;full_name:string;active:boolean;email?:string;phone?:string}
-type Client={id:string;name:string;trade_name:string;phone?:string;whatsapp?:string;email?:string;city?:string;state?:string;active?:boolean}
+type Client={id:string;name:string;trade_name:string;document?:string;phone?:string;whatsapp?:string;email?:string;city?:string;state?:string;active?:boolean}
 type Order={id:string;order_number:number;client_id:string;seller_id:string|null;order_date:string;total_amount:number;status:string;payment_method:string;expected_delivery_date:string|null;delivered_at:string|null}
 type Item={id:string;order_id:string;product_id:string;quantity_bags:number;unit_price:number;line_total:number;commission_rate:number}
 type Installment={id:string;order_id:string;installment_number:number;due_date:string;amount:number;received_at:string|null;payment_method:string}
@@ -36,7 +36,6 @@ export default function SellerDashboardPage(){
   const [items,setItems]=useState<Item[]>([])
   const [installments,setInstallments]=useState<Installment[]>([])
   const [complaints,setComplaints]=useState<Complaint[]>([])
-  const [deliveryDates,setDeliveryDates]=useState<Record<string,string>>({})
   const [month,setMonth]=useState(monthNow())
   const [search,setSearch]=useState('')
   const [complaintSearch,setComplaintSearch]=useState('')
@@ -83,7 +82,6 @@ export default function SellerDashboardPage(){
     setItems(itemRows)
     setInstallments(installmentRows)
     setComplaints((complaintResult.data||[]) as Complaint[])
-    setDeliveryDates(dateMap)
     setSelectedSeller(current=>current||((sellerResult.data||[]).find((row:any)=>row.active)?.id||''))
     setLoading(false)
   }
@@ -153,11 +151,6 @@ export default function SellerDashboardPage(){
   const allDeliveredCommission=deliveredOrders.reduce((sum,row)=>sum+(orderCommission.get(row.id)||0),0)
   const allReleasedCommission=deliveredOrders.reduce((sum,row)=>sum+(installmentCommission.commissionPaidByOrder.get(row.id)||0),0)
   const commissionPending=Math.max(0,allDeliveredCommission-allReleasedCommission)
-  const currentPaidRevenue=installments.filter(row=>{
-    const order=sellerOrders.find(item=>item.id===row.order_id)
-    return Boolean(row.received_at)&&order?.status==='entregue'&&timestampDate(row.received_at).slice(0,7)===month
-  }).reduce((sum,row)=>sum+Number(row.amount),0)
-
   const sellerClientRows=useMemo(()=>{
     const map=new Map<string,SellerClientRow>()
     const todayValue=today()
