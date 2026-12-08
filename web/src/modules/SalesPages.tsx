@@ -199,6 +199,7 @@ export function SalesSummaryPage() {
   const [appliedTo,setAppliedTo]=useState(today())
   const [orders,setOrders]=useState<DeliveredOrder[]>([])
   const [items,setItems]=useState<SaleItem[]>([])
+  const [installments,setInstallments]=useState<Installment[]>([])
   const [clients,setClients]=useState<Client[]>([])
   const [sellers,setSellers]=useState<Seller[]>([])
   const [loading,setLoading]=useState(true)
@@ -215,17 +216,19 @@ export function SalesSummaryPage() {
     const dateByOrder=new Map<string,string>()
     for(const row of historyResult.data||[])dateByOrder.set(row.order_id,row.changed_at)
     const ids=[...dateByOrder.keys()]
-    if(!ids.length){setOrders([]);setItems([]);setClients([]);setSellers([]);setLoading(false);return}
-    const [orderResult,itemResult,clientResult,sellerResult]=await Promise.all([
+    if(!ids.length){setOrders([]);setItems([]);setInstallments([]);setClients([]);setSellers([]);setLoading(false);return}
+    const [orderResult,itemResult,clientResult,sellerResult,installmentResult]=await Promise.all([
       db.from('commercial_orders').select('id,order_number,client_id,seller_id,order_date,total_amount,payment_method,status').in('id',ids).eq('status','entregue'),
       db.from('commercial_order_items').select('order_id,product_id,quantity_bags,unit_price,line_total,commission_rate').in('order_id',ids),
       db.from('clients').select('id,name,trade_name'),
       db.from('sellers').select('id,full_name'),
+      db.from('commercial_order_installments').select('id,order_id,installment_number,due_date,amount,received_at,received_by,schedule_estimated').in('order_id',ids),
     ])
-    const error=orderResult.error||itemResult.error||clientResult.error||sellerResult.error
+    const error=orderResult.error||itemResult.error||clientResult.error||sellerResult.error||installmentResult.error
     if(error){setMessage(error.message);setLoading(false);return}
     setOrders((orderResult.data||[]).map((row:Order)=>({...row,delivered_at:dateByOrder.get(row.id)||row.order_date})))
     setItems((itemResult.data||[]) as SaleItem[])
+    setInstallments((installmentResult.data||[]) as Installment[])
     setClients((clientResult.data||[]) as Client[])
     setSellers((sellerResult.data||[]) as Seller[])
     setLoading(false)
@@ -260,17 +263,22 @@ export function SalesSummaryPage() {
     const map=new Map<string,SaleAggregate&{monthly:Record<string,{orders:number;revenue:number}>}>()
     for(const order of orders){
       const key=order.seller_id||'unassigned'
-      const current=map.get(key)||{client_id:'',seller_id:order.seller_id,order_count:0,revenue:0,commission:0,last_date:'',monthly:{}}
+      const current=map.get(key)||{client_id:'',seller_id:order.seller_id,order_count:0,revenue:0,commission:0,commissionReleased:0,commissionPending:0,last_date:'',monthly:{}}
       current.order_count++;current.revenue+=Number(order.total_amount)
       const month=order.delivered_at.slice(0,7)
       current.monthly[month]=current.monthly[month]||{orders:0,revenue:0}
       current.monthly[month].orders++;current.monthly[month].revenue+=Number(order.total_amount)
       current.last_date=current.last_date<order.delivered_at?order.delivered_at:current.last_date
-      for(const item of orderItems.get(order.id)||[])current.commission+=Number(item.line_total??item.quantity_bags*item.unit_price)*Number(item.commission_rate||0)/100
+      const orderCommission=(orderItems.get(order.id)||[]).reduce((sum,item)=>sum+Number(item.line_total??item.quantity_bags*item.unit_price)*Number(item.commission_rate||0)/100,0)
+      const amountReceived=installments.filter(row=>row.order_id===order.id&&Boolean(row.received_at)).reduce((sum,row)=>sum+Number(row.amount),0)
+      const released=Number(order.total_amount)>0?orderCommission*Math.min(1,amountReceived/Number(order.total_amount)):0
+      current.commission+=orderCommission
+      current.commissionReleased+=released
+      current.commissionPending+=Math.max(0,orderCommission-released)
       map.set(key,current)
     }
     return [...map.values()].sort((a,b)=>b.revenue-a.revenue)
-  },[orders,orderItems])
+  },[orders,orderItems,installments])
 
   const salesPoints=useMemo(()=>{
     const daily=appliedTo&&appliedFrom?Math.round((new Date(appliedTo+'T12:00:00').getTime()-new Date(appliedFrom+'T12:00:00').getTime())/86400000)<=90:true
@@ -319,7 +327,7 @@ export function SalesSummaryPage() {
         return <article className="seller-sales-card" key={item.seller_id||'unassigned'}>
           <div className="seller-sales-top"><span className="sales-rank">{index+1}</span><div><strong>{seller?.full_name||'Sem vendedor atribuído'}</strong><small>{item.order_count} pedidos entregues</small></div></div>
           <div className="seller-sales-value">{money(item.revenue)}</div>
-          <div className="seller-sales-kpis"><div><span>Ticket médio</span><strong>{money(item.revenue/item.order_count)}</strong></div><div><span>Comissão acumulada</span><strong>{money(item.commission)}</strong></div></div>
+          <div className="seller-sales-kpis"><div><span>Ticket médio</span><strong>{money(item.revenue/item.order_count)}</strong></div><div><span>Comissão média</span><strong>{number(item.revenue>0?item.commission/item.revenue*100:0,2)}%</strong></div><div><span>Comissão liberada</span><strong>{money(item.commissionReleased)}</strong></div><div><span>Comissão pendente</span><strong>{money(item.commissionPending)}</strong></div></div>
           <div className="seller-months"><strong>Pedidos por mês</strong>{Object.entries(item.monthly).sort((a,b)=>a[0].localeCompare(b[0])).map(([month,summary])=><span key={month}>{monthLabel(month)} · {summary.orders} pedidos · {money(summary.revenue)}</span>)}</div>
         </article>
       })}</div>}
