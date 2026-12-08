@@ -98,7 +98,7 @@ const navigation: NavItem[] = [
   { label: 'Estoque', icon: Boxes, section: 'OPERAÇÃO' },
   { label: 'Matérias-primas', icon: Wheat, section: 'CADASTROS' },
   { label: 'Produtos e fórmulas', icon: Package, section: 'CADASTROS' },
-  { label: 'Financeiro', icon: CircleDollarSign, section: 'GESTÃO' },
+  { label: 'DRE', icon: CircleDollarSign, section: 'FINANCEIRO' },
   { label: 'Relatórios', icon: BarChart3, section: 'GESTÃO' },
   { label: 'Pedidos', icon: ShoppingCart, section: 'COMERCIAL' },
   { label: 'Clientes', icon: Building2, section: 'COMERCIAL' },
@@ -109,6 +109,7 @@ const navigation: NavItem[] = [
   { label: 'Fornecedores', icon: Building2, section: 'FINANCEIRO' },
   { label: 'Plano de contas', icon: FileText, section: 'FINANCEIRO' },
   { label: 'Contas', icon: Banknote, section: 'FINANCEIRO' },
+  { label: 'DRE', icon: CircleDollarSign, section: 'FINANCEIRO' },
   { label: 'DFC', icon: FileText, section: 'FINANCEIRO' },
   { label: 'Equipe', icon: Users, section: 'ADMINISTRAÇÃO' },
 ]
@@ -604,7 +605,7 @@ function App() {
     'Matérias-primas': 'Cadastre ingredientes, custos e níveis mínimos de estoque.',
     'Produtos e fórmulas': 'Cadastre produtos, embalagens, preços e composição das fórmulas.',
     'Painel Financeiro': 'Acompanhe caixa, compromissos, recebimentos e movimentações da semana.',
-    'Financeiro': 'Acompanhe custos, receitas e resultados da operação.',
+    'DRE': 'Consulte o resultado mensal por competência e a geração de caixa.',
     'DFC': 'Acompanhe diariamente as entradas, saídas e o saldo final de caixa.',
     'Relatórios': 'Consulte os indicadores e a evolução da fábrica.',
     'Pedidos': 'Acompanhe propostas e pedidos em um quadro por etapa, vendedor e data.',
@@ -790,7 +791,7 @@ function App() {
             <FinancialDashboardPage />
           ) : activePage === 'DFC' ? (
             <CashFlowPage />
-          ) : activePage === 'Financeiro' ? (
+          ) : activePage === 'DRE' ? (
             <FinancePage />
           ) : activePage === 'Relatórios' ? (
             <ReportsPage />
