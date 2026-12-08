@@ -887,3 +887,112 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .dre-line,.dre-subline { gap:8px; }
   .dre-line > span { font-size:8px; }
 }
+
+
+/* Individual seller performance and customer relationship workspace */
+.seller-dashboard { display:flex; flex-direction:column; gap:13px; min-width:0; }
+.seller-dashboard-header { display:flex; justify-content:space-between; align-items:center; gap:18px; padding:18px; }
+.seller-dashboard-header h2 { margin:6px 0 4px; color:#f0e7d2; font:800 18px 'Manrope',sans-serif; }
+.seller-dashboard-header p { margin:0; color:#a99d81; font-size:9px; }
+.seller-dashboard-controls { display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap; }
+.seller-dashboard-controls label { display:flex; flex-direction:column; gap:5px; color:#bdaf8d; font-size:8px; }
+.seller-dashboard-controls select,.seller-dashboard-controls input { height:35px; min-width:155px; padding:0 9px; border:1px solid #49402c; border-radius:7px; outline:0; background:#151411; color:#eee4ce; color-scheme:dark; font:500 10px 'DM Sans',sans-serif; }
+.seller-dashboard-controls button { min-height:35px; font-size:9px; }
+.seller-dashboard-tabs { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+.seller-dashboard-tabs button { display:inline-flex; align-items:center; gap:7px; min-height:34px; padding:0 12px; border:1px solid rgba(220,178,72,.14); border-radius:7px; background:#181713; color:#b7ab8f; font-size:9px; font-weight:700; }
+.seller-dashboard-tabs button.active { border-color:rgba(220,178,72,.38); background:rgba(220,178,72,.12); color:#f0d27a; }
+.seller-dashboard-tabs button span { display:grid; place-items:center; min-width:17px; height:17px; padding:0 4px; border-radius:20px; background:rgba(220,178,72,.14); color:#e7c768; font-size:8px; }
+.seller-welcome-strip { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:16px 18px; border:1px solid rgba(220,178,72,.2); border-radius:10px; background:linear-gradient(100deg,rgba(217,174,67,.11),rgba(220,178,72,.025)); }
+.seller-welcome-strip h3 { margin:5px 0 3px; color:#f4e8c9; font:800 16px 'Manrope',sans-serif; }
+.seller-welcome-strip p { margin:0; color:#a99c7d; font-size:8px; }
+.seller-month-progress { display:flex; flex-direction:column; align-items:flex-end; gap:4px; min-width:170px; }
+.seller-month-progress strong { color:#f0d27a; font:800 21px 'Manrope',sans-serif; }
+.seller-month-progress span { color:#a99d81; font-size:8px; }
+.seller-progress-track { width:100%; height:6px; overflow:hidden; border-radius:20px; background:rgba(220,178,72,.12); }
+.seller-progress-track i { display:block; height:100%; border-radius:inherit; background:#d9b64e; }
+.seller-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.seller-metrics .metric-heading { align-items:center; gap:7px; }
+.seller-metrics .metric-heading svg { flex:0 0 auto; color:#d9b64e; }
+.seller-dashboard-card { padding:17px; min-width:0; }
+.seller-section-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:13px; margin-bottom:12px; }
+.seller-section-heading h3 { margin:5px 0 3px; color:#eee4ce; font:800 13px 'Manrope',sans-serif; }
+.seller-section-heading p { margin:0; color:#9e9278; font-size:8px; line-height:1.5; }
+.seller-section-heading.compact { align-items:center; margin-top:17px; margin-bottom:9px; }
+.seller-commission-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.seller-commission-summary > div { display:flex; flex-direction:column; gap:6px; padding:11px; border:1px solid rgba(220,178,72,.14); border-radius:8px; background:rgba(220,178,72,.035); }
+.seller-commission-summary span { color:#a99d81; font-size:8px; line-height:1.4; }
+.seller-commission-summary strong { color:#f0d27a; font:800 14px 'Manrope',sans-serif; }
+.seller-inline-empty { display:flex; align-items:center; justify-content:center; gap:8px; min-height:80px; padding:18px; color:#93866d; font-size:9px; text-align:center; }
+.seller-overdue-list { display:flex; flex-direction:column; gap:6px; }
+.seller-overdue-list > div { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:9px 10px; border:1px solid rgba(211,126,91,.16); border-radius:7px; background:rgba(211,126,91,.035); }
+.seller-overdue-list > div > div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.seller-overdue-list strong { overflow:hidden; color:#e9ddc5; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.seller-overdue-list small { color:#a49479; font-size:8px; }
+.seller-overdue-list b { color:#e5a17c; font-size:9px; white-space:nowrap; }
+.seller-overview-grid { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:13px; }
+.seller-top-clients { display:flex; flex-direction:column; gap:6px; }
+.seller-top-clients > div { display:grid; grid-template-columns:25px minmax(0,1fr) auto; align-items:center; gap:9px; padding:8px 0; border-bottom:1px solid rgba(220,178,72,.08); }
+.seller-top-clients > div:last-child { border-bottom:0; }
+.seller-top-clients > div > div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.seller-top-clients strong { overflow:hidden; color:#e8dfca; font-size:9px; text-overflow:ellipsis; white-space:nowrap; }
+.seller-top-clients small { color:#988c72; font-size:8px; }
+.seller-top-clients b { color:#f0d27a; font-size:9px; white-space:nowrap; }
+.seller-month-history { display:flex; flex-direction:column; gap:10px; }
+.seller-month-history > div { display:grid; grid-template-columns:75px minmax(0,1fr) auto; align-items:center; gap:8px; }
+.seller-month-history span { color:#b5a98d; font-size:8px; }
+.seller-month-history b { color:#e7d6aa; font-size:8px; white-space:nowrap; }
+.seller-month-history > div > div { height:7px; overflow:hidden; border-radius:20px; background:rgba(220,178,72,.1); }
+.seller-month-history i { display:block; height:100%; border-radius:inherit; background:#d8b24b; }
+.seller-client-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:13px 0; }
+.seller-client-summary > div { display:flex; flex-direction:column; gap:4px; padding:10px; border:1px solid rgba(220,178,72,.13); border-radius:8px; background:rgba(220,178,72,.03); }
+.seller-client-summary span { color:#a99d81; font-size:8px; }
+.seller-client-summary strong { color:#f0d27a; font:800 13px 'Manrope',sans-serif; }
+.seller-search { display:flex; align-items:center; gap:8px; height:35px; max-width:380px; padding:0 10px; border:1px solid #49402c; border-radius:7px; background:#151411; color:#a99d81; }
+.seller-search input { width:100%; height:100%; border:0; outline:0; background:transparent; color:#eee4ce; font:500 9px 'DM Sans',sans-serif; }
+.seller-search input:focus { box-shadow:none; }
+.seller-overdue-value { color:#e5a17c; font-weight:700; }
+.seller-complaint-form { margin:12px 0 14px; padding:13px; border:1px solid rgba(220,178,72,.18); border-radius:9px; background:rgba(220,178,72,.025); }
+.seller-complaint-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+.seller-complaint-fields label { display:flex; flex-direction:column; gap:5px; min-width:0; color:#c7b993; font-size:8px; font-weight:600; }
+.seller-complaint-fields input,.seller-complaint-fields select,.seller-complaint-fields textarea,.seller-complaint-toolbar select { width:100%; min-height:34px; padding:7px 9px; border:1px solid #49402c; border-radius:7px; outline:0; background:#151411; color:#eee4ce; color-scheme:dark; font:500 9px 'DM Sans',sans-serif; }
+.seller-complaint-fields textarea { resize:vertical; }
+.seller-complaint-fields .wide { grid-column:span 3; }
+.seller-complaint-actions { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:12px; }
+.seller-complaint-actions > div { display:flex; gap:7px; }
+.seller-complaint-toolbar { display:flex; align-items:center; gap:8px; margin:12px 0; }
+.seller-complaint-toolbar .seller-search { flex:1; }
+.seller-complaint-toolbar select { width:160px; }
+.seller-complaint-list { display:flex; flex-direction:column; gap:7px; }
+.seller-complaint-row { display:grid; grid-template-columns:82px minmax(0,1fr) auto auto; align-items:start; gap:12px; padding:12px; border:1px solid rgba(220,178,72,.12); border-radius:8px; background:rgba(220,178,72,.025); }
+.seller-complaint-date { color:#aa9d7e; font-size:8px; }
+.seller-complaint-main { min-width:0; }
+.seller-complaint-main strong { color:#eee4ce; font-size:9px; }
+.seller-complaint-main small { display:block; margin-top:3px; color:#a99d81; font-size:8px; }
+.seller-complaint-main p { margin:7px 0 0; color:#c7b993; font-size:9px; line-height:1.5; white-space:pre-wrap; }
+.seller-complaint-resolution { margin-top:7px; color:#9bc6a6; font-size:8px; line-height:1.5; }
+.seller-complaint-resolution b { color:#b6d6bd; }
+.seller-complaint-row > .table-actions { align-self:center; }
+@media(max-width:1100px) {
+  .seller-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .seller-commission-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:850px) {
+  .seller-dashboard-header { align-items:flex-start; flex-direction:column; }
+  .seller-overview-grid { grid-template-columns:1fr; }
+  .seller-complaint-row { grid-template-columns:72px minmax(0,1fr) auto; }
+  .seller-complaint-row > .table-actions { grid-column:2/-1; justify-self:end; }
+}
+@media(max-width:600px) {
+  .seller-dashboard-controls { width:100%; }
+  .seller-dashboard-controls label { flex:1; min-width:0; }
+  .seller-dashboard-controls select,.seller-dashboard-controls input { width:100%; min-width:0; }
+  .seller-welcome-strip { align-items:flex-start; flex-direction:column; }
+  .seller-month-progress { align-items:flex-start; width:100%; }
+  .seller-commission-summary,.seller-client-summary { grid-template-columns:1fr 1fr; }
+  .seller-complaint-fields { grid-template-columns:1fr; }
+  .seller-complaint-fields .wide { grid-column:span 1; }
+  .seller-complaint-toolbar { align-items:stretch; flex-direction:column; }
+  .seller-complaint-toolbar select { width:100%; }
+  .seller-complaint-row { grid-template-columns:1fr; }
+  .seller-complaint-row > .table-actions { grid-column:1; justify-self:start; }
+}
