@@ -202,10 +202,11 @@ export function FinancePage(){
   const lucroLiquido=ebitda+resultadoNaoOperacional+receitasFinanceiras-juros-desagioBoletos-outrasDespesasFinanceiras
 
   const entradaEmprestimos=incomeForCode('7.03')
+  const entradaAntecipacaoBoletos=incomeForCode('7.05')
   const amortizacaoEmprestimos=expenseForCode('7.04')
   const investimentosCapex=expenseForCode('6.01')
   const retiradaSocios=expenseForCode('7.02')
-  const geracaoCaixa=lucroLiquido+entradaEmprestimos-amortizacaoEmprestimos-investimentosCapex-retiradaSocios
+  const geracaoCaixa=lucroLiquido+entradaEmprestimos+entradaAntecipacaoBoletos-amortizacaoEmprestimos-investimentosCapex-retiradaSocios
 
   const accountDescription=(code:string,fallback:string)=>{
     const account=data.accounts.find(item=>item.code===code)
@@ -298,12 +299,13 @@ export function FinancePage(){
           <div className="dre-total-row net"><span>(=) LUCRO LÍQUIDO DO EXERCÍCIO</span><strong>{money(lucroLiquido)}</strong></div>
 
           <section className="dre-custom-section cash-generation-section">
-            <div className="dre-custom-heading"><span>Movimentações de financiamento e investimento</span><small>Não alteram o lucro líquido</small><strong>{money(entradaEmprestimos-amortizacaoEmprestimos-investimentosCapex-retiradaSocios)}</strong></div>
+            <div className="dre-custom-heading"><span>Movimentações de financiamento e investimento</span><small>Não alteram o lucro líquido</small><strong>{money(entradaEmprestimos+entradaAntecipacaoBoletos-amortizacaoEmprestimos-investimentosCapex-retiradaSocios)}</strong></div>
             <div className="dre-section-rows">
               {detailLine("7.03","Entrada de empréstimos",entradaEmprestimos)}
-              {detailLine("7.04","Amortização de empréstimos",-amortizacaoEmprestimos)}
+              {detailLine("7.05","Antecipação de boletos — principal",entradaAntecipacaoBoletos)}
+              {detailLine("7.04","Amortização de empréstimos — principal",-amortizacaoEmprestimos)}
               {detailLine("6.01","Investimentos / CAPEX",-investimentosCapex)}
-              {detailLine("7.02","Retirada de sócios",-retiradaSocios)}
+              {detailLine("7.02","Aporte / retirada de sócios",-retiradaSocios)}
             </div>
           </section>
           <div className="dre-result-final cash-generation-final"><span>(=) GERAÇÃO DE CAIXA FINAL DO MÊS</span><strong>{money(geracaoCaixa)}</strong></div>
