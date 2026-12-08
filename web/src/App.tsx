@@ -40,6 +40,7 @@ import { ClientsPage, OrdersPage, SellersPage } from './modules/CommercialPages'
 import { ReportsPage } from './modules/FinanceReportsPage'
 import { FinancePage, SuppliersPage, ChartAccountsPage, FinancialEntriesPage } from './modules/FinancialPages'
 import { BillingPage, SalesSummaryPage } from './modules/SalesPages'
+import SellerDashboardPage from './modules/SellerDashboardPage'
 
 type Profile = {
   id: string
@@ -101,6 +102,7 @@ const navigation: NavItem[] = [
   { label: 'Vendedores', icon: UserRound, section: 'COMERCIAL' },
   { label: 'Faturamento', icon: Banknote, section: 'COMERCIAL' },
   { label: 'Resumo vendas', icon: TrendingUp, section: 'COMERCIAL' },
+  { label: 'Painel vendedores', icon: UserRound, section: 'COMERCIAL' },
   { label: 'Fornecedores', icon: Building2, section: 'FINANCEIRO' },
   { label: 'Plano de contas', icon: FileText, section: 'FINANCEIRO' },
   { label: 'Contas', icon: Banknote, section: 'FINANCEIRO' },
@@ -603,7 +605,8 @@ function App() {
     'Clientes': 'Cadastre e consulte os dados completos dos clientes.',
     'Vendedores': 'Gerencie os vendedores e seus dados comerciais.',
     'Faturamento': 'Acompanhe as parcelas de pedidos entregues e marque os recebimentos.',
-    'Resumo vendas': 'Analise vendas entregues, recompras, clientes e desempenho dos vendedores.',
+    'Resumo vendas': 'Analise vendas entregues, recompras, clientes, comissões liberadas e pendentes por vendedor.',
+    'Painel vendedores': 'Acompanhe comissão por recebimento, carteira de clientes, recompra, metas e reclamações de cada vendedor.',
     'Fornecedores': 'Cadastre e consulte fornecedores vinculados às despesas e contas da empresa.',
     'Plano de contas': 'Organize as classificações que alimentam os grupos da DRE.',
     'Contas': 'Cadastre despesas e receitas, acompanhe vencimentos e registre baixas.',
@@ -791,6 +794,8 @@ function App() {
             <BillingPage />
           ) : activePage === 'Resumo vendas' ? (
             <SalesSummaryPage />
+          ) : activePage === 'Painel vendedores' ? (
+            <SellerDashboardPage />
           ) : activePage === 'Fornecedores' ? (
             <SuppliersPage />
           ) : activePage === 'Plano de contas' ? (
