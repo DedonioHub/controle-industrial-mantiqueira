@@ -40,6 +40,8 @@ export default function SellerDashboardPage(){
   const [search,setSearch]=useState('')
   const [complaintSearch,setComplaintSearch]=useState('')
   const [complaintStatusFilter,setComplaintStatusFilter]=useState('')
+  const [complaintFrom,setComplaintFrom]=useState('')
+  const [complaintTo,setComplaintTo]=useState('')
   const [showComplaintForm,setShowComplaintForm]=useState(false)
   const [editingComplaint,setEditingComplaint]=useState<string|null>(null)
   const [complaintForm,setComplaintForm]=useState<ComplaintForm>(emptyComplaint())
@@ -52,7 +54,7 @@ export default function SellerDashboardPage(){
     setLoading(true);setMessage('')
     const [sellerResult,clientResult,orderResult,complaintResult]=await Promise.all([
       db.from('sellers').select('id,full_name,active,email,phone').order('full_name'),
-      db.from('clients').select('id,name,trade_name,phone,whatsapp,email,city,state,active').order('name'),
+      db.from('clients').select('id,name,trade_name,document,phone,whatsapp,email,city,state,active').order('name'),
       db.from('commercial_orders').select('id,order_number,client_id,seller_id,order_date,total_amount,status,payment_method,expected_delivery_date').order('order_date',{ascending:false}).limit(5000),
       db.from('seller_customer_complaints').select('*').order('complaint_date',{ascending:false}).limit(3000),
     ])
@@ -164,7 +166,7 @@ export default function SellerDashboardPage(){
         const when=order.delivered_at||order.order_date
         if(when>current.lastPurchase)current.lastPurchase=when
       }
-      for(const installment of installmentsByOrder.get(order.id)||[]){
+      if(order.status==='entregue')for(const installment of installmentsByOrder.get(order.id)||[]){
         if(!installment.received_at){
           current.open+=Number(installment.amount)
           if(installment.due_date<todayValue)current.overdue+=Number(installment.amount)
@@ -207,7 +209,7 @@ export default function SellerDashboardPage(){
   const visibleComplaints=sellerComplaints.filter(row=>{
     const client=clientMap.get(row.client_id)
     const hay=[client?.name||'',client?.trade_name||'',row.description,row.category].join(' ').toLowerCase()
-    return (!complaintSearch||hay.includes(complaintSearch.toLowerCase()))&&(!complaintStatusFilter||row.status===complaintStatusFilter)
+    return (!complaintSearch||hay.includes(complaintSearch.toLowerCase()))&&(!complaintStatusFilter||row.status===complaintStatusFilter)&&(!complaintFrom||row.complaint_date>=complaintFrom)&&(!complaintTo||row.complaint_date<=complaintTo)
   })
 
   function resetComplaint(){setComplaintForm(emptyComplaint());setEditingComplaint(null);setShowComplaintForm(false)}
@@ -321,7 +323,7 @@ export default function SellerDashboardPage(){
           </div>
           <div className="seller-complaint-actions"><span className="form-hint">O histórico fica vinculado ao vendedor e ao cliente, mesmo se o pedido for arquivado.</span><div><button type="button" className="secondary-button" onClick={resetComplaint}>Cancelar</button><button type="submit" className="primary-button" disabled={saving}><Save size={14}/>{saving?'Salvando...':editingComplaint?'Salvar alterações':'Registrar reclamação'}</button></div></div>
         </form>}
-        <div className="seller-complaint-toolbar"><div className="seller-search"><Search size={15}/><input value={complaintSearch} onChange={e=>setComplaintSearch(e.target.value)} placeholder="Pesquisar cliente, categoria ou descrição..."/></div><select value={complaintStatusFilter} onChange={e=>setComplaintStatusFilter(e.target.value)}><option value="">Todos os status</option>{Object.entries(complaintStatus).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></div>
+        <div className="seller-complaint-toolbar"><div className="seller-search"><Search size={15}/><input value={complaintSearch} onChange={e=>setComplaintSearch(e.target.value)} placeholder="Pesquisar cliente, categoria ou descrição..."/></div><label>De <input type="date" value={complaintFrom} onChange={e=>setComplaintFrom(e.target.value)}/></label><label>Até <input type="date" value={complaintTo} onChange={e=>setComplaintTo(e.target.value)}/></label><select value={complaintStatusFilter} onChange={e=>setComplaintStatusFilter(e.target.value)}><option value="">Todos os status</option>{Object.entries(complaintStatus).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></div>
         {visibleComplaints.length===0?<div className="seller-inline-empty"><MessageSquareWarning size={20}/>Nenhuma reclamação cadastrada para este vendedor.</div>:<div className="seller-complaint-list">{visibleComplaints.map(row=><article className="seller-complaint-row" key={row.id}>
           <div className="seller-complaint-date">{dateLabel(row.complaint_date)}</div>
           <div className="seller-complaint-main"><strong>{clientMap.get(row.client_id)?.trade_name||clientMap.get(row.client_id)?.name||'Cliente'}</strong><small>{row.category}{row.order_id?' · Pedido #'+String(sellerOrders.find(item=>item.id===row.order_id)?.order_number||'').padStart(5,'0'):''}</small><p>{row.description}</p>{row.resolution&&<div className="seller-complaint-resolution"><b>Providência:</b> {row.resolution}</div>}</div>
