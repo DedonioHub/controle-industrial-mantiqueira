@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { ArrowDownCircle, ArrowUpCircle, CalendarDays, CircleDollarSign, RefreshCw, Wallet } from 'lucide-react'
+import { ArrowDownCircle, ArrowUpCircle, CircleDollarSign, RefreshCw, Wallet } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 const db = supabase as any
-type Entry = { id: string; description: string; entry_type: 'entrada' | 'saida'; amount: number; due_date: string }
+type Entry = { id: string; description: string; entry_type: 'entrada' | 'saida'; amount: number; due_date: string; remaining: number }
 type Installment = { id: string; order_id: string; installment_number: number; payment_method: string; due_date: string; amount: number; received_at: string | null }
 type CashMovement = { date: string; direction: 'entrada' | 'saida'; amount: number }
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0)
@@ -117,8 +117,8 @@ export default function FinancialDashboardPage() {
         }
       })
       setDailyRows(daily)
-      setPayable(duePayables)
-      setReceivableEntries(dueReceivables)
+      setPayable(duePayables.map(row => ({ ...row, remaining: openEntry(row) })))
+      setReceivableEntries(dueReceivables.map(row => ({ ...row, remaining: openEntry(row) })))
       setReceivableInstallments(weekInstallments)
       setBoletos(openBoletos)
     } catch (error) {
@@ -130,8 +130,7 @@ export default function FinancialDashboardPage() {
 
   useEffect(() => { void load() }, [])
 
-  const payableTotal = payable.reduce((sum, row) => sum + Math.max(0, Number(row.amount) - 0), 0)
-  const receivableTotal = receivableEntries.reduce((sum, row) => sum + Number(row.amount), 0) + receivableInstallments.reduce((sum, row) => sum + Number(row.amount), 0)
+  const receivableTotal = receivableEntries.reduce((sum, row) => sum + row.remaining, 0) + receivableInstallments.reduce((sum, row) => sum + Number(row.amount), 0)
   const maxDaily = Math.max(1, ...dailyRows.flatMap(row => [row.incoming, row.outgoing]))
 
   return <div className="finance-module-stack">
@@ -144,7 +143,7 @@ export default function FinancialDashboardPage() {
       <section className="metric-grid financial-dashboard-metrics">
         <article className="metric-card"><div className="metric-heading"><span>Valor em caixa</span><div className="metric-icon green"><Wallet size={18}/></div></div><div className="metric-value">{money(cashBalance)}</div><div className="metric-foot"><span className="foot-neutral">Saldo inicial mais movimentações efetivadas</span></div></article>
         <article className="metric-card"><div className="metric-heading"><span>Boletos faturados</span><div className="metric-icon blue"><CircleDollarSign size={18}/></div></div><div className="metric-value">{money(boletos)}</div><div className="metric-foot"><span className="foot-neutral">Parcelas em boleto ainda não recebidas</span></div></article>
-        <article className="metric-card"><div className="metric-heading"><span>Contas a pagar · semana</span><div className="metric-icon amber"><ArrowDownCircle size={18}/></div></div><div className="metric-value">{money(payable.reduce((sum, row) => sum + Math.max(0, Number(row.amount) - 0), 0))}</div><div className="metric-foot"><span className="foot-neutral">{payable.length} conta(s) em aberto com vencimento na semana</span></div></article>
+        <article className="metric-card"><div className="metric-heading"><span>Contas a pagar · semana</span><div className="metric-icon amber"><ArrowDownCircle size={18}/></div></div><div className="metric-value">{money(payable.reduce((sum, row) => sum + row.remaining, 0))}</div><div className="metric-foot"><span className="foot-neutral">{payable.length} conta(s) em aberto com vencimento na semana</span></div></article>
         <article className="metric-card"><div className="metric-heading"><span>Contas a receber · semana</span><div className="metric-icon violet"><ArrowUpCircle size={18}/></div></div><div className="metric-value">{money(receivableTotal)}</div><div className="metric-foot"><span className="foot-neutral">{receivableEntries.length + receivableInstallments.length} recebimento(s) previsto(s) na semana</span></div></article>
       </section>
 
