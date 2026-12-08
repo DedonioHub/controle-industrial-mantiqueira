@@ -98,7 +98,6 @@ const navigation: NavItem[] = [
   { label: 'Estoque', icon: Boxes, section: 'OPERAÇÃO' },
   { label: 'Matérias-primas', icon: Wheat, section: 'CADASTROS' },
   { label: 'Produtos e fórmulas', icon: Package, section: 'CADASTROS' },
-  { label: 'DRE', icon: CircleDollarSign, section: 'FINANCEIRO' },
   { label: 'Relatórios', icon: BarChart3, section: 'GESTÃO' },
   { label: 'Pedidos', icon: ShoppingCart, section: 'COMERCIAL' },
   { label: 'Clientes', icon: Building2, section: 'COMERCIAL' },
