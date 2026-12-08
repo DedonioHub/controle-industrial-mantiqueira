@@ -241,7 +241,6 @@ export function CashFlowPage() {
             </tr>)}
           </tbody></table></div>}
       </section>
-    </>}
 
       <section className="content-card cash-flow-detail">
         <div className="module-card-title"><div><span className="overline">INTEGRAÇÃO COM A DRE E VENDAS</span><h2>Vendas faturadas no dia</h2><p>Valor reconhecido na DRE por competência comercial. Não é somado ao caixa até que o recebimento seja confirmado nas parcelas.</p></div></div>
@@ -260,6 +259,7 @@ export function CashFlowPage() {
             })}
           </tbody></table></div>}
       </section>
+    </>}
     <div className="module-message">DFC em regime de caixa: somente baixas efetivas de contas e parcelas realmente recebidas entram no movimento. Pagamentos de compras de estoque aparecem no FCO quando são pagos, mas não viram despesa da DRE nesse momento. O custo dos produtos é reconhecido na DRE quando o estoque acabado é baixado pelo faturamento do pedido. CAPEX e venda de imobilizado ficam no FCI; empréstimos e sócios no FCF. A conta 7.01 (transferências entre contas próprias) e as contas antigas do grupo 8 são excluídas para não duplicar o caixa.</div>
     {message && <div className="module-message" role="status">{message}</div>}
   </div>
