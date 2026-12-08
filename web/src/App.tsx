@@ -38,6 +38,8 @@ import ProductionPage from './modules/ProductionPage'
 import StockPanel from './modules/StockPanel'
 import { ClientsPage, OrdersPage, SellersPage } from './modules/CommercialPages'
 import { ReportsPage } from './modules/FinanceReportsPage'
+import { CashFlowPage } from './modules/CashFlowPage'
+import FinancialDashboardPage from './modules/FinancialDashboardPage'
 import { FinancePage, SuppliersPage, ChartAccountsPage, FinancialEntriesPage } from './modules/FinancialPages'
 import { BillingPage, SalesSummaryPage } from './modules/SalesPages'
 import SellerDashboardPage from './modules/SellerDashboardPage'
@@ -90,7 +92,8 @@ type DashboardRecord = {
 }
 
 const navigation: NavItem[] = [
-  { label: 'Visão geral', icon: LayoutDashboard, section: 'GESTÃO' },
+  { label: 'Painel da Produção', icon: LayoutDashboard, section: 'GESTÃO' },
+  { label: 'Painel Financeiro', icon: CircleDollarSign, section: 'GESTÃO' },
   { label: 'Produção', icon: Factory, section: 'OPERAÇÃO' },
   { label: 'Estoque', icon: Boxes, section: 'OPERAÇÃO' },
   { label: 'Matérias-primas', icon: Wheat, section: 'CADASTROS' },
@@ -106,6 +109,7 @@ const navigation: NavItem[] = [
   { label: 'Fornecedores', icon: Building2, section: 'FINANCEIRO' },
   { label: 'Plano de contas', icon: FileText, section: 'FINANCEIRO' },
   { label: 'Contas', icon: Banknote, section: 'FINANCEIRO' },
+  { label: 'DFC', icon: FileText, section: 'FINANCEIRO' },
   { label: 'Equipe', icon: Users, section: 'ADMINISTRAÇÃO' },
 ]
 
@@ -420,7 +424,7 @@ function App() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [checking, setChecking] = useState(true)
   const [accessMessage, setAccessMessage] = useState('')
-  const [activePage, setActivePage] = useState('Visão geral')
+  const [activePage, setActivePage] = useState('Painel da Produção')
   const [selectedWeekStart, setSelectedWeekStart] = useState(() => localDateString(weekStartFor(new Date())))
   const [weeklyRows, setWeeklyRows] = useState<DashboardRecord[]>([])
   const [metricsLoading, setMetricsLoading] = useState(false)
@@ -583,7 +587,7 @@ function App() {
     await supabase.auth.signOut()
     setSession(null)
     setProfile(null)
-    setActivePage('Visão geral')
+    setActivePage('Painel da Produção')
   }
 
   if (checking) {
@@ -594,12 +598,14 @@ function App() {
 
   const initials = (profile.full_name || session.user.email || 'M').slice(0, 1).toUpperCase()
   const pageDescriptions: Record<string, string> = {
-    'Visão geral': 'Acompanhe os principais indicadores da fábrica.',
+    'Painel da Produção': 'Acompanhe os principais indicadores da fábrica.',
     'Produção': 'Registre turnos, acompanhe apontamentos e controle o consumo de matéria-prima.',
     'Estoque': 'Consulte saldos e registre entradas e saídas de matérias-primas.',
     'Matérias-primas': 'Cadastre ingredientes, custos e níveis mínimos de estoque.',
     'Produtos e fórmulas': 'Cadastre produtos, embalagens, preços e composição das fórmulas.',
+    'Painel Financeiro': 'Acompanhe caixa, compromissos, recebimentos e movimentações da semana.',
     'Financeiro': 'Acompanhe custos, receitas e resultados da operação.',
+    'DFC': 'Acompanhe diariamente as entradas, saídas e o saldo final de caixa.',
     'Relatórios': 'Consulte os indicadores e a evolução da fábrica.',
     'Pedidos': 'Acompanhe propostas e pedidos em um quadro por etapa, vendedor e data.',
     'Clientes': 'Cadastre e consulte os dados completos dos clientes.',
@@ -632,7 +638,7 @@ function App() {
                   <button key={item.label} type="button" className={`nav-link ${activePage === item.label ? 'active' : ''}`} onClick={() => setActivePage(item.label)}>
                     <Icon size={18} strokeWidth={1.8} />
                     <span>{item.label}</span>
-                    {['Financeiro','Relatórios','Equipe'].includes(item.label) && <span className="nav-soon">EM BREVE</span>}
+                    {['Relatórios','Equipe'].includes(item.label) && <span className="nav-soon">EM BREVE</span>}
                   </button>
                 )
               })}
@@ -664,17 +670,17 @@ function App() {
           <div className="welcome-row">
             <div>
               <span className="overline">MANTIQUEIRA PET · GESTÃO INDUSTRIAL</span>
-              <h1>{activePage === 'Visão geral' ? 'Visão geral' : activePage}</h1>
+              <h1>{activePage === 'Painel da Produção' ? 'Painel da Produção' : activePage}</h1>
               <p>{pageDescription}</p>
             </div>
-            {activePage === 'Visão geral' && (
+            {activePage === 'Painel da Produção' && (
               <button className="secondary-button" type="button" onClick={() => { void loadWeeklyData() }} disabled={metricsLoading}>
                 <RefreshCw className={metricsLoading ? 'spin' : ''} size={16} /> Atualizar dados
               </button>
             )}
           </div>
 
-          {activePage === 'Visão geral' ? (
+          {activePage === 'Painel da Produção' ? (
             <>
               <section className="metric-grid dashboard-metrics">
                 <article className="metric-card">
@@ -780,6 +786,10 @@ function App() {
             <MaterialsPage userId={profile.id} />
           ) : activePage === 'Produtos e fórmulas' ? (
             <ProductsPage userId={profile.id} />
+          ) : activePage === 'Painel Financeiro' ? (
+            <FinancialDashboardPage />
+          ) : activePage === 'DFC' ? (
+            <CashFlowPage />
           ) : activePage === 'Financeiro' ? (
             <FinancePage />
           ) : activePage === 'Relatórios' ? (
@@ -808,7 +818,7 @@ function App() {
               <span className="overline">PRÓXIMA ETAPA DO PROJETO</span>
               <h2>Módulo em preparação</h2>
               <p>O espaço de <strong>{activePage}</strong> já está reservado. Vamos implementar as funções em etapas e liberar o acesso quando estiverem prontas.</p>
-              <button type="button" className="secondary-button" onClick={() => setActivePage('Visão geral')}>Voltar à visão geral</button>
+              <button type="button" className="secondary-button" onClick={() => setActivePage('Painel da Produção')}>Voltar à visão geral</button>
             </section>
           )}
 
