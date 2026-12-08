@@ -68,7 +68,7 @@ export function FinancePage(){
   const [to,setTo]=usePersistentDraft('dre-period-to',isoToday())
   const [appliedFrom,setAppliedFrom]=usePersistentDraft('dre-period-applied-from',startMonth())
   const [appliedTo,setAppliedTo]=usePersistentDraft('dre-period-applied-to',isoToday())
-  const [data,setData]=useState<DreData>({sales:0,orderCount:0,entries:[],accounts:[]})
+  const [data,setData]=useState<DreData>({salesCash:0,salesCredit:0,orderCount:0,entries:[],accounts:[],cpv:{'3.01':0,'3.02':0,'3.03':0,'3.04':0,'3.05':0}})
   const [loading,setLoading]=useState(true)
   const [message,setMessage]=useState('')
 
@@ -82,7 +82,7 @@ export function FinancePage(){
       db.from('financial_entries').select('*,chart_accounts(*),financial_suppliers(*)').eq('active',true)
         .gte('competence_date',appliedFrom).lte('competence_date',appliedTo).order('competence_date'),
       db.from('commercial_order_status_history').select('order_id,changed_at')
-        .eq('new_status','faturado').gte('changed_at',fromTs).lte('changed_at',toTs).order('changed_at'),
+        .eq('new_status','faturado').order('changed_at'),
       db.from('commercial_order_status_history').select('order_id,changed_at')
         .eq('new_status','entregue').gte('changed_at',fromTs).lte('changed_at',toTs).order('changed_at'),
       db.from('finished_goods_movements')
@@ -95,8 +95,19 @@ export function FinancePage(){
     // Reconhece a receita no faturamento; pedidos antigos sem histórico de faturamento
     // usam a data de entrega como contingência histórica.
     const invoiceDates=new Map<string,string>()
-    for(const row of invoiceHistoryResult.data||[])invoiceDates.set(row.order_id,row.changed_at)
-    for(const row of deliveredHistoryResult.data||[])if(!invoiceDates.has(row.order_id))invoiceDates.set(row.order_id,row.changed_at)
+    const allInvoicedOrderIds=new Set<string>()
+    for(const row of invoiceHistoryResult.data||[]){
+      allInvoicedOrderIds.add(row.order_id)
+      if(String(row.changed_at).slice(0,10)>=appliedFrom&&String(row.changed_at).slice(0,10)<=appliedTo){
+        invoiceDates.set(row.order_id,row.changed_at)
+      }
+    }
+    // Só usa a entrega como fallback quando o pedido legado nunca teve evento faturado.
+    for(const row of deliveredHistoryResult.data||[]){
+      if(!allInvoicedOrderIds.has(row.order_id)&&!invoiceDates.has(row.order_id)){
+        invoiceDates.set(row.order_id,row.changed_at)
+      }
+    }
     const ids=[...invoiceDates.keys()]
     let orders:DreOrder[]=[]
     if(ids.length){
@@ -167,8 +178,7 @@ export function FinancePage(){
   const incomeForCode=(code:string)=>netForCode(code)
   const sumCodes=(codes:string[],read:(code:string)=>number)=>codes.reduce((sum,code)=>sum+read(code),0)
 
-  // 1.01 is populated automatically from orders marked as delivered. Do not
-  // add manual 1.01 entries here, which could count the same sale twice.
+  // 1.01 and 1.02 are derived from orders at invoicing. Do not add sales manually.
   const receita101=data.salesCash
   const receita102=data.salesCredit
   const receita103=incomeForCode('1.03')
