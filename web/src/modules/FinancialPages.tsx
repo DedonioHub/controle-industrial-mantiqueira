@@ -191,18 +191,18 @@ export function FinancePage(){
           <section className="dre-custom-section">
             <div className="dre-custom-heading"><span>(+) RECEITA BRUTA DE VENDAS</span><small>1.01 + 1.02 + 1.03</small><strong>{money(receitaBruta)}</strong></div>
             <div className="dre-section-rows">
-              ${detailLine("1.01","Vendas de produtos (pedidos entregues)",receita101,data.orderCount+" pedido(s) entregue(s) — valor integrado automaticamente")}
-              ${detailLine("1.02","Outras receitas de vendas",receita102)}
-              ${detailLine("1.03","Outras receitas operacionais",receita103)}
+              {detailLine("1.01","Vendas de produtos (pedidos entregues)",receita101,data.orderCount+" pedido(s) entregue(s) — valor integrado automaticamente")}
+              {detailLine("1.02","Outras receitas de vendas",receita102)}
+              {detailLine("1.03","Outras receitas operacionais",receita103)}
             </div>
           </section>
 
           <section className="dre-custom-section">
             <div className="dre-custom-heading"><span>(−) Deduções e Impostos sobre Vendas</span><small>2.01 + 2.02 + 2.03</small><strong className="negative">{money(-deducoes)}</strong></div>
             <div className="dre-section-rows">
-              ${detailLine("2.01","Impostos sobre vendas",-expenseForCode("2.01"))}
-              ${detailLine("2.02","Devoluções de vendas",-expenseForCode("2.02"))}
-              ${detailLine("2.03","Descontos e abatimentos sobre vendas",-expenseForCode("2.03"))}
+              {detailLine("2.01","Impostos sobre vendas",-expenseForCode("2.01"))}
+              {detailLine("2.02","Devoluções de vendas",-expenseForCode("2.02"))}
+              {detailLine("2.03","Descontos e abatimentos sobre vendas",-expenseForCode("2.03"))}
             </div>
           </section>
           {subtotal("(=) RECEITA LÍQUIDA",receitaLiquida)}
@@ -210,11 +210,11 @@ export function FinancePage(){
           <section className="dre-custom-section">
             <div className="dre-custom-heading"><span>(−) Custo dos Produtos Vendidos — CPV</span><small>3.01 a 3.05</small><strong className="negative">{money(-cpv)}</strong></div>
             <div className="dre-section-rows">
-              ${detailLine("3.01","Matéria-prima incorporada ao produto",-expenseForCode("3.01"))}
-              ${detailLine("3.02","Embalagens e materiais diretos",-expenseForCode("3.02"))}
-              ${detailLine("3.03","Mão de obra direta",-expenseForCode("3.03"))}
-              ${detailLine("3.04","Energia e custos diretos de produção",-expenseForCode("3.04"))}
-              ${detailLine("3.05","Outros custos diretos",-expenseForCode("3.05"))}
+              {detailLine("3.01","Matéria-prima incorporada ao produto",-expenseForCode("3.01"))}
+              {detailLine("3.02","Embalagens e materiais diretos",-expenseForCode("3.02"))}
+              {detailLine("3.03","Mão de obra direta",-expenseForCode("3.03"))}
+              {detailLine("3.04","Energia e custos diretos de produção",-expenseForCode("3.04"))}
+              {detailLine("3.05","Outros custos diretos",-expenseForCode("3.05"))}
             </div>
           </section>
           {subtotal("(=) LUCRO BRUTO",lucroBruto,"Margem da ração")}
@@ -222,10 +222,10 @@ export function FinancePage(){
           <section className="dre-custom-section">
             <div className="dre-custom-heading"><span>(−) Despesas Operacionais</span><small>4.01 + 4.02 + 4.03 + 4.04</small><strong className="negative">{money(-despesasOperacionais)}</strong></div>
             <div className="dre-section-rows">
-              ${detailLine("4.01","Despesas administrativas",-expenseForCode("4.01"))}
-              ${detailLine("4.02","Despesas comerciais",-expenseForCode("4.02"))}
-              ${detailLine("4.03","Despesas com pessoal",-expenseForCode("4.03"))}
-              ${detailLine("4.04","Despesas operacionais da fábrica",-expenseForCode("4.04"))}
+              {detailLine("4.01","Despesas administrativas",-expenseForCode("4.01"))}
+              {detailLine("4.02","Despesas comerciais",-expenseForCode("4.02"))}
+              {detailLine("4.03","Despesas com pessoal",-expenseForCode("4.03"))}
+              {detailLine("4.04","Despesas operacionais da fábrica",-expenseForCode("4.04"))}
             </div>
           </section>
           {subtotal("(=) LUCRO OPERACIONAL (EBITDA)",ebitda,"Lucro da operação da fábrica")}
@@ -233,10 +233,10 @@ export function FinancePage(){
           <section className="dre-custom-section">
             <div className="dre-custom-heading"><span>Resultado Financeiro</span><small>5.01 a 5.04</small><strong className={receitasFinanceiras-juros-desagioBoletos-outrasDespesasFinanceiras>=0?'positive':'negative'}>{money(receitasFinanceiras-juros-desagioBoletos-outrasDespesasFinanceiras)}</strong></div>
             <div className="dre-section-rows">
-              ${detailLine("5.01","Receitas financeiras",receitasFinanceiras)}
-              ${detailLine("5.02","Juros de empréstimos",-juros)}
-              ${detailLine("5.03","Taxas / deságio de desconto de boletos",-desagioBoletos,"Custo de antecipar parcelas de 7 dias")}
-              ${detailLine("5.04","Outras despesas financeiras",-outrasDespesasFinanceiras)}
+              {detailLine("5.01","Receitas financeiras",receitasFinanceiras)}
+              {detailLine("5.02","Juros de empréstimos",-juros)}
+              {detailLine("5.03","Taxas / deságio de desconto de boletos",-desagioBoletos,"Custo de antecipar parcelas de 7 dias")}
+              {detailLine("5.04","Outras despesas financeiras",-outrasDespesasFinanceiras)}
             </div>
           </section>
           <div className="dre-total-row net"><span>(=) LUCRO LÍQUIDO DO EXERCÍCIO</span><strong>{money(lucroLiquido)}</strong></div>
@@ -244,10 +244,10 @@ export function FinancePage(){
           <section className="dre-custom-section cash-generation-section">
             <div className="dre-custom-heading"><span>Movimentações de financiamento e investimento</span><small>Não alteram o lucro líquido</small><strong>{money(entradaEmprestimos-amortizacaoEmprestimos-investimentosCapex-retiradaSocios)}</strong></div>
             <div className="dre-section-rows">
-              ${detailLine("7.03","Entrada de empréstimos",entradaEmprestimos)}
-              ${detailLine("7.04","Amortização de empréstimos",-amortizacaoEmprestimos)}
-              ${detailLine("6.01","Investimentos / CAPEX",-investimentosCapex)}
-              ${detailLine("7.02","Retirada de sócios",-retiradaSocios)}
+              {detailLine("7.03","Entrada de empréstimos",entradaEmprestimos)}
+              {detailLine("7.04","Amortização de empréstimos",-amortizacaoEmprestimos)}
+              {detailLine("6.01","Investimentos / CAPEX",-investimentosCapex)}
+              {detailLine("7.02","Retirada de sócios",-retiradaSocios)}
             </div>
           </section>
           <div className="dre-result-final cash-generation-final"><span>(=) GERAÇÃO DE CAIXA FINAL DO MÊS</span><strong>{money(geracaoCaixa)}</strong></div>
@@ -267,8 +267,8 @@ export function FinancePage(){
 
 export function SuppliersPage(){
   const [rows,setRows]=useState<Supplier[]>([])
-  const [form,setForm]=useState<SupplierForm>(emptySupplier())
-  const [editingId,setEditingId]=useState<string|null>(null)
+  const [form,setForm]=usePersistentDraft<SupplierForm>('supplier-form',emptySupplier())
+  const [editingId,setEditingId]=usePersistentDraft<string|null>('supplier-editing-id',null)
   const [search,setSearch]=useState('')
   const [from,setFrom]=useState('');const [to,setTo]=useState('')
   const [showArchived,setShowArchived]=useState(false)
@@ -350,8 +350,8 @@ export function SuppliersPage(){
 
 export function ChartAccountsPage(){
   const [rows,setRows]=useState<Account[]>([])
-  const [form,setForm]=useState<AccountForm>(emptyAccount())
-  const [editingId,setEditingId]=useState<string|null>(null)
+  const [form,setForm]=usePersistentDraft<AccountForm>('chart-account-form',emptyAccount())
+  const [editingId,setEditingId]=usePersistentDraft<string|null>('chart-account-editing-id',null)
   const [search,setSearch]=useState('')
   const [from,setFrom]=useState('');const [to,setTo]=useState('')
   const [showArchived,setShowArchived]=useState(false)
@@ -368,9 +368,22 @@ export function ChartAccountsPage(){
   }).slice(0,10),[rows,showArchived,search,from,to])
   function reset(){setForm(emptyAccount());setEditingId(null)}
   function edit(row:Account){setEditingId(row.id);setForm({code:row.code,name:row.name,dre_group:row.dre_group,direction:row.direction,description:row.description});window.scrollTo({top:0,behavior:'smooth'})}
-  function change<K extends keyof AccountForm>(key:K,value:AccountForm[K]){setForm(current=>({...current,[key]:value}))}
+  function change<K extends keyof AccountForm>(key:K,value:AccountForm[K]){
+    setForm(current=>{
+      const next={...current,[key]:value}
+      if(key==='code'&&typeof value==='string'){
+        const prefix=Number(value.trim().match(/^([1-8])\\./)?.[1]||0)
+        if(prefix)next.dre_group=prefix
+      }
+      return next
+    })
+  }
   async function save(event:React.FormEvent<HTMLFormElement>){
-    event.preventDefault();setSaving(true);setMessage('')
+    event.preventDefault()
+    const codeMatch=form.code.trim().match(/^([1-8])\\.\\d{2}$/)
+    if(!codeMatch){setMessage('Use um código no formato 1.01, 3.05 ou 7.04.');return}
+    if(Number(codeMatch[1])!==Number(form.dre_group)){setMessage('O primeiro número do código precisa corresponder ao grupo da DRE.');return}
+    setSaving(true);setMessage('')
     try{
       const result=editingId?await db.from('chart_accounts').update(form).eq('id',editingId):await db.from('chart_accounts').insert(form)
       if(result.error)throw result.error
@@ -423,16 +436,16 @@ export function FinancialEntriesPage(){
   const [suppliers,setSuppliers]=useState<Supplier[]>([])
   const [accounts,setAccounts]=useState<Account[]>([])
   const [settlements,setSettlements]=useState<Settlement[]>([])
-  const [form,setForm]=useState<EntryForm>(emptyEntry())
-  const [editingId,setEditingId]=useState<string|null>(null)
+  const [form,setForm]=usePersistentDraft<EntryForm>('financial-entry-form',emptyEntry())
+  const [editingId,setEditingId]=usePersistentDraft<string|null>('financial-entry-editing-id',null)
   const [search,setSearch]=useState('')
   const [from,setFrom]=useState('');const [to,setTo]=useState('')
   const [typeFilter,setTypeFilter]=useState('');const [statusFilter,setStatusFilter]=useState('')
-  const [showForm,setShowForm]=useState(false)
-  const [settlingId,setSettlingId]=useState<string|null>(null)
-  const [settlementDate,setSettlementDate]=useState(isoToday())
-  const [settlementAmount,setSettlementAmount]=useState('')
-  const [settlementDescription,setSettlementDescription]=useState('')
+  const [showForm,setShowForm]=usePersistentDraft<boolean>('financial-entry-form-open',false)
+  const [settlingId,setSettlingId]=usePersistentDraft<string|null>('financial-settlement-entry-id',null)
+  const [settlementDate,setSettlementDate]=usePersistentDraft<string>('financial-settlement-date',isoToday())
+  const [settlementAmount,setSettlementAmount]=usePersistentDraft<string>('financial-settlement-amount','')
+  const [settlementDescription,setSettlementDescription]=usePersistentDraft<string>('financial-settlement-description','')
   const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [message,setMessage]=useState('')
   async function load(){
     setLoading(true);setMessage('')
@@ -539,7 +552,7 @@ export function FinancialEntriesPage(){
       {!showForm?<button className="primary-button" type="button" onClick={()=>{setForm(emptyEntry());setEditingId(null);setShowForm(true)}}><Plus size={15}/> Nova conta</button>:<form className="finance-form" onSubmit={save}>
         <div className="finance-form-grid">
           <label>Tipo<select value={form.entry_type} onChange={e=>change('entry_type',e.target.value as 'entrada'|'saida')}><option value="saida">Despesa / Conta a pagar</option><option value="entrada">Receita / Conta a receber</option></select></label>
-          <label className="span-2">Plano de contas<select value={form.account_id} onChange={e=>change('account_id',e.target.value)} required><option value="">Selecione a classificação</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.code} · {a.name} — {a.dre_group}. {groupNames[a.dre_group]}</option>)}</select></label>
+          <label className="span-2">Plano de contas<select value={form.account_id} onChange={e=>change('account_id',e.target.value)} required><option value="">Selecione a classificação</option>{accounts.filter(a=>a.code!=='1.01').map(a=><option key={a.id} value={a.id}>{a.code} · {a.name} — {a.dre_group}. {groupNames[a.dre_group]}</option>)}</select></label>
           <label>Fornecedor<select value={form.supplier_id} onChange={e=>change('supplier_id',e.target.value)}><option value="">Sem fornecedor</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.trade_name||s.legal_name}</option>)}</select></label>
           <label className="span-2">Descrição<input value={form.description} onChange={e=>change('description',e.target.value)} placeholder="Ex.: Energia elétrica, aluguel..." required/></label>
           <label>Documento / NF<input value={form.document_number} onChange={e=>change('document_number',e.target.value)}/></label>
@@ -549,7 +562,7 @@ export function FinancialEntriesPage(){
           <label>Valor (R$)<input type="number" min="0.01" step="0.01" value={form.amount} onChange={e=>change('amount',e.target.value)} required/></label>
           <label className="span-3">Observações<textarea rows={2} value={form.notes} onChange={e=>change('notes',e.target.value)}/></label>
         </div>
-        <div className="finance-form-actions"><span className="form-hint">A DRE usa a data de competência. A baixa registra a data em que o dinheiro entrou ou saiu.</span><div><button type="button" className="secondary-button" onClick={reset}>Cancelar</button><button className="primary-button" disabled={saving}><Save size={15}/>{saving?'Salvando...':editingId?'Salvar alterações':'Cadastrar conta'}</button></div></div>
+        <div className="finance-form-actions"><span className="form-hint">Rascunho salvo automaticamente neste navegador. 1.01 é preenchida pelos pedidos entregues; as demais contas usam a data de competência. A baixa registra quando o dinheiro entrou ou saiu.</span><div><button type="button" className="secondary-button" onClick={reset}>Cancelar</button><button className="primary-button" disabled={saving}><Save size={15}/>{saving?'Salvando...':editingId?'Salvar alterações':'Cadastrar conta'}</button></div></div>
       </form>}
     </section>
 
