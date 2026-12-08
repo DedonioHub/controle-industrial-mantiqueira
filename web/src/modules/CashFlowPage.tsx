@@ -1,0 +1,211 @@
+import { useEffect, useMemo, useState } from 'react'
+import { CalendarDays, FileText, RefreshCw, Save, Wallet } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+
+const db = supabase as any
+type Activity = 'FCO' | 'FCI' | 'FCF'
+type Direction = 'entrada' | 'saida'
+type Movement = { id: string; date: string; description: string; direction: Direction; activity: Activity; amount: number; detail: string }
+type Opening = { movement_date: string; opening_balance: number; notes: string }
+const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value || 0)
+const localDate = (value: Date) => value.getFullYear() + '-' + String(value.getMonth() + 1).padStart(2, '0') + '-' + String(value.getDate()).padStart(2, '0')
+const shiftDate = (value: string, days: number) => { const date = new Date(value + 'T12:00:00'); date.setDate(date.getDate() + days); return localDate(date) }
+const dateLabel = (value: string) => new Date(value + 'T12:00:00').toLocaleDateString('pt-BR')
+const startTimestamp = (value: string) => new Date(value + 'T00:00:00-03:00').toISOString()
+const endTimestamp = (value: string) => new Date(value + 'T23:59:59.999-03:00').toISOString()
+const activityForGroup = (group: number): Activity => group === 7 ? 'FCI' : group === 8 ? 'FCF' : 'FCO'
+
+async function fetchMovements(fromDate: string, toDate: string): Promise<Movement[]> {
+  if (fromDate > toDate) return []
+  const [settlementResult, receiptResult] = await Promise.all([
+    db.from('financial_settlements')
+      .select('id,settlement_date,amount,description,financial_entries!inner(description,entry_type,active,chart_accounts(dre_group,code,name))')
+      .eq('financial_entries.active', true)
+      .gte('settlement_date', fromDate).lte('settlement_date', toDate)
+      .order('settlement_date'),
+    db.from('commercial_order_installments')
+      .select('id,order_id,installment_number,amount,received_at,commercial_orders(order_number)')
+      .not('received_at', 'is', null)
+      .gte('received_at', startTimestamp(fromDate)).lte('received_at', endTimestamp(toDate))
+      .order('received_at'),
+  ])
+  if (settlementResult.error) throw settlementResult.error
+  if (receiptResult.error) throw receiptResult.error
+
+  const settlements: Movement[] = (settlementResult.data || []).map((row: any) => {
+    const entry = Array.isArray(row.financial_entries) ? row.financial_entries[0] : row.financial_entries
+    const account = Array.isArray(entry?.chart_accounts) ? entry.chart_accounts[0] : entry?.chart_accounts
+    const accountLabel = account ? String(account.code || '') + ' · ' + String(account.name || '') : 'Conta financeira'
+    return {
+      id: 'settlement-' + row.id,
+      date: row.settlement_date,
+      description: entry?.description || row.description || 'Baixa de conta',
+      direction: entry?.entry_type === 'entrada' ? 'entrada' : 'saida',
+      activity: activityForGroup(Number(account?.dre_group || 0)),
+      amount: Number(row.amount || 0),
+      detail: accountLabel,
+    }
+  })
+  const receipts: Movement[] = (receiptResult.data || []).map((row: any) => {
+    const order = Array.isArray(row.commercial_orders) ? row.commercial_orders[0] : row.commercial_orders
+    const orderNumber = order?.order_number ? String(order.order_number).padStart(5, '0') : String(row.order_id).slice(0, 8)
+    return {
+      id: 'receipt-' + row.id,
+      date: String(row.received_at).slice(0, 10),
+      description: 'Recebimento do pedido #' + orderNumber + ' · parcela ' + row.installment_number,
+      direction: 'entrada',
+      activity: 'FCO',
+      amount: Number(row.amount || 0),
+      detail: 'Recebimento de cliente',
+    }
+  })
+  return [...settlements, ...receipts].sort((a, b) => a.date.localeCompare(b.date) || a.description.localeCompare(b.description))
+}
+
+export function CashFlowPage() {
+  const [selectedDate, setSelectedDate] = useState(localDate(new Date()))
+  const [openingValue, setOpeningValue] = useState('0.00')
+  const [openingNotes, setOpeningNotes] = useState('')
+  const [rows, setRows] = useState<Movement[]>([])
+  const [savedOpening, setSavedOpening] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState('')
+
+  async function load() {
+    setLoading(true)
+    setMessage('')
+    try {
+      const [currentResult, previousResult] = await Promise.all([
+        db.from('cash_flow_daily_openings').select('*').eq('movement_date', selectedDate).maybeSingle(),
+        db.from('cash_flow_daily_openings').select('*').lt('movement_date', selectedDate).order('movement_date', { ascending: false }).limit(1).maybeSingle(),
+      ])
+      if (currentResult.error) throw currentResult.error
+      if (previousResult.error) throw previousResult.error
+
+      let opening = 0
+      let notes = ''
+      let hasSavedOpening = false
+      if (currentResult.data) {
+        opening = Number(currentResult.data.opening_balance || 0)
+        notes = currentResult.data.notes || ''
+        hasSavedOpening = true
+      } else if (previousResult.data) {
+        const previous = previousResult.data as Opening
+        const carryRows = await fetchMovements(previous.movement_date, shiftDate(selectedDate, -1))
+        opening = Number(previous.opening_balance || 0) + carryRows.reduce((sum, row) => sum + (row.direction === 'entrada' ? row.amount : -row.amount), 0)
+      }
+
+      const dayRows = await fetchMovements(selectedDate, selectedDate)
+      setOpeningValue(opening.toFixed(2))
+      setOpeningNotes(notes)
+      setSavedOpening(hasSavedOpening)
+      setRows(dayRows)
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível carregar o fluxo de caixa.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => { void load() }, [selectedDate])
+
+  const totals = useMemo(() => {
+    const result: Record<Activity, { entrada: number; saida: number; saldo: number }> = {
+      FCO: { entrada: 0, saida: 0, saldo: 0 },
+      FCI: { entrada: 0, saida: 0, saldo: 0 },
+      FCF: { entrada: 0, saida: 0, saldo: 0 },
+    }
+    for (const row of rows) result[row.activity][row.direction] += row.amount
+    for (const key of ['FCO', 'FCI', 'FCF'] as Activity[]) result[key].saldo = result[key].entrada - result[key].saida
+    return result
+  }, [rows])
+  const variation = totals.FCO.saldo + totals.FCI.saldo + totals.FCF.saldo
+  const opening = Math.max(0, Number(openingValue) || 0)
+  const closing = opening + variation
+
+  async function saveOpening() {
+    const amount = Number(openingValue)
+    if (!Number.isFinite(amount) || amount < 0) {
+      setMessage('Informe um valor válido para o caixa inicial.')
+      return
+    }
+    setSaving(true)
+    setMessage('')
+    try {
+      const { error } = await db.from('cash_flow_daily_openings').upsert({
+        movement_date: selectedDate,
+        opening_balance: amount,
+        notes: openingNotes.trim(),
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'movement_date' })
+      if (error) throw error
+      setMessage('Caixa inicial salvo para ' + dateLabel(selectedDate) + '.')
+      setSavedOpening(true)
+      await load()
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Não foi possível salvar o caixa inicial.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const sections: Array<{ code: Activity; title: string; subtitle: string }> = [
+    { code: 'FCO', title: 'Atividades Operacionais', subtitle: 'Recebimentos de clientes e pagamentos da operação' },
+    { code: 'FCI', title: 'Atividades de Investimento', subtitle: 'Aquisição e venda de máquinas, equipamentos e investimentos' },
+    { code: 'FCF', title: 'Atividades de Financiamento', subtitle: 'Empréstimos, financiamentos e movimentações de capital' },
+  ]
+
+  return <div className="finance-module-stack">
+    <section className="content-card cash-flow-header">
+      <div className="finance-page-title">
+        <div><span className="overline">CONTROLE DIÁRIO DE CAIXA</span><h2>DFC — Demonstrativo de Fluxo de Caixa</h2><p>Acompanhe o dinheiro que efetivamente entrou e saiu em cada dia.</p></div>
+        <div className="finance-page-icon"><Wallet size={22}/></div>
+      </div>
+      <div className="cash-flow-controls">
+        <label><CalendarDays size={15}/> Data do movimento <input type="date" value={selectedDate} onChange={event => setSelectedDate(event.target.value)}/></label>
+        <button type="button" className="secondary-button" onClick={() => void load()} disabled={loading}><RefreshCw size={14} className={loading ? 'spin' : ''}/> Atualizar</button>
+      </div>
+    </section>
+
+    <section className="content-card cash-flow-opening">
+      <div><span className="overline">SALDO DE ABERTURA</span><h3>Caixa Inicial</h3><p>{savedOpening ? 'Saldo de abertura registrado para este dia.' : 'Informe o saldo inicial do primeiro dia. Nos dias seguintes, o sistema calcula o saldo anterior automaticamente.'}</p></div>
+      <div className="cash-flow-opening-fields">
+        <label>Valor em caixa no início do dia<input type="number" min="0" step="0.01" value={openingValue} onChange={event => setOpeningValue(event.target.value)}/></label>
+        <label className="cash-flow-notes">Observação<input value={openingNotes} onChange={event => setOpeningNotes(event.target.value)} placeholder="Ex.: saldo bancário e dinheiro disponível"/></label>
+        <button type="button" className="primary-button" onClick={() => void saveOpening()} disabled={saving || loading}><Save size={15}/>{saving ? 'Salvando...' : 'Salvar caixa inicial'}</button>
+      </div>
+    </section>
+
+    {loading ? <div className="module-empty">Calculando fluxo de caixa...</div> : <>
+      <section className="cash-flow-statement content-card">
+        <div className="cash-flow-statement-heading"><div><span className="overline">MOVIMENTAÇÃO DO DIA</span><h3>{dateLabel(selectedDate)}</h3></div><span className="cash-flow-basis">Valores em reais · Regime de caixa</span></div>
+        <div className="cash-flow-line cash-flow-opening-line"><strong>Caixa Inicial</strong><b>{money(opening)}</b></div>
+        {sections.map(section => <div className="cash-flow-section" key={section.code}>
+          <div className="cash-flow-section-heading"><strong>{section.code}</strong><span>{section.title}</span><small>{section.subtitle}</small></div>
+          <div className="cash-flow-line"><span>(+) Entradas</span><b className="cash-positive">{money(totals[section.code].entrada)}</b></div>
+          <div className="cash-flow-line"><span>(−) Saídas</span><b className="cash-negative">{money(totals[section.code].saida)}</b></div>
+          <div className="cash-flow-line cash-flow-subtotal"><strong>= Saldo {section.code}</strong><b className={totals[section.code].saldo >= 0 ? 'cash-positive' : 'cash-negative'}>{money(totals[section.code].saldo)}</b></div>
+        </div>)}
+        <div className="cash-flow-line cash-flow-variation"><strong>= Variação de Caixa (FCO + FCI + FCF)</strong><b className={variation >= 0 ? 'cash-positive' : 'cash-negative'}>{money(variation)}</b></div>
+        <div className="cash-flow-line cash-flow-final"><strong>Caixa Final</strong><b>{money(closing)}</b></div>
+      </section>
+
+      <section className="content-card cash-flow-detail">
+        <div className="module-card-title"><div><span className="overline">DETALHAMENTO</span><h2>Movimentações do dia</h2><p>Somente baixas realizadas e parcelas efetivamente recebidas entram no fluxo.</p></div></div>
+        {rows.length === 0 ? <div className="module-empty"><FileText size={22}/><strong>Nenhuma movimentação nesta data.</strong><span>Quando uma conta for baixada ou uma parcela for recebida, ela aparecerá aqui.</span></div> :
+          <div className="table-scroll"><table className="module-table"><thead><tr><th>Descrição</th><th>Atividade</th><th>Classificação</th><th>Entradas</th><th>Saídas</th></tr></thead><tbody>
+            {rows.map(row => <tr key={row.id}>
+              <td><strong>{row.description}</strong><small className="cell-subtitle">{row.detail}</small></td>
+              <td><span className={'cash-flow-tag ' + row.activity}>{row.activity}</span></td>
+              <td>{row.direction === 'entrada' ? 'Entrada' : 'Saída'}</td>
+              <td className="cash-positive">{row.direction === 'entrada' ? money(row.amount) : '—'}</td>
+              <td className="cash-negative">{row.direction === 'saida' ? money(row.amount) : '—'}</td>
+            </tr>)}
+          </tbody></table></div>}
+      </section>
+    </>}
+    <div className="module-message">Classificação automática pelo Plano de Contas: grupos 1 a 6 alimentam o FCO, grupo 7 alimenta o FCI e grupo 8 alimenta o FCF. Recebimentos de parcelas de pedidos entregues entram no FCO. Para refletir o caixa real, registre as baixas e os recebimentos na data em que o dinheiro entrou ou saiu.</div>
+    {message && <div className="module-message" role="status">{message}</div>}
+  </div>
+}
