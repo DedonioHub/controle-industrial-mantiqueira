@@ -336,7 +336,7 @@ export function SuppliersPage(){
           <label>UF<input maxLength={2} value={form.state} onChange={e=>change('state',e.target.value.toUpperCase())}/></label>
           <label className="span-3">Observações<textarea rows={2} value={form.notes} onChange={e=>change('notes',e.target.value)}/></label>
         </div>
-        <div className="finance-form-actions"><span className="form-hint">O cadastro pode ser editado ou arquivado sem apagar o histórico financeiro.</span><div>{editingId&&<button type="button" className="secondary-button" onClick={reset}><X size={14}/> Cancelar</button>}<button className="primary-button" disabled={saving}><Save size={15}/>{saving?'Salvando...':editingId?'Salvar alterações':'Cadastrar fornecedor'}</button></div></div>
+        <div className="finance-form-actions"><span className="form-hint">Rascunho salvo automaticamente neste navegador. O cadastro pode ser editado ou arquivado sem apagar o histórico financeiro.</span><div>{editingId&&<button type="button" className="secondary-button" onClick={reset}><X size={14}/> Cancelar</button>}<button className="primary-button" disabled={saving}><Save size={15}/>{saving?'Salvando...':editingId?'Salvar alterações':'Cadastrar fornecedor'}</button></div></div>
       </form>
     </section>
     <section className="content-card finance-list-card">
@@ -372,7 +372,7 @@ export function ChartAccountsPage(){
     setForm(current=>{
       const next={...current,[key]:value}
       if(key==='code'&&typeof value==='string'){
-        const prefix=Number(value.trim().match(/^([1-8])\\./)?.[1]||0)
+        const prefix=Number(value.trim().match(/^([1-8])\./)?.[1]||0)
         if(prefix)next.dre_group=prefix
       }
       return next
@@ -380,7 +380,7 @@ export function ChartAccountsPage(){
   }
   async function save(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault()
-    const codeMatch=form.code.trim().match(/^([1-8])\\.\\d{2}$/)
+    const codeMatch=form.code.trim().match(/^([1-8])\.\d{2}$/)
     if(!codeMatch){setMessage('Use um código no formato 1.01, 3.05 ou 7.04.');return}
     if(Number(codeMatch[1])!==Number(form.dre_group)){setMessage('O primeiro número do código precisa corresponder ao grupo da DRE.');return}
     setSaving(true);setMessage('')
@@ -419,7 +419,7 @@ export function ChartAccountsPage(){
           <label>Natureza padrão<select value={form.direction} onChange={e=>change('direction',e.target.value as 'entrada'|'saida')}><option value="entrada">Entrada / Receita</option><option value="saida">Saída / Despesa</option></select></label>
           <label className="span-3">Descrição<textarea rows={2} value={form.description} onChange={e=>change('description',e.target.value)}/></label>
         </div>
-        <div className="finance-form-actions"><span className="form-hint">Use códigos para manter o plano organizado. A natureza pode ser alterada em cada lançamento.</span><div>{editingId&&<button type="button" className="secondary-button" onClick={reset}><X size={14}/> Cancelar</button>}<button className="primary-button" disabled={saving}><Save size={15}/>{saving?'Salvando...':editingId?'Salvar alterações':'Adicionar conta'}</button></div></div>
+        <div className="finance-form-actions"><span className="form-hint">Rascunho salvo automaticamente. Use códigos no padrão 1.01 a 8.99; o grupo é preenchido pelo primeiro número do código.</span><div>{editingId&&<button type="button" className="secondary-button" onClick={reset}><X size={14}/> Cancelar</button>}<button className="primary-button" disabled={saving}><Save size={15}/>{saving?'Salvando...':editingId?'Salvar alterações':'Adicionar conta'}</button></div></div>
       </form>
     </section>
     <section className="content-card finance-list-card">
