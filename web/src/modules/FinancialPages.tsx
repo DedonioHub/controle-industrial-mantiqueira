@@ -262,8 +262,8 @@ export function FinancePage(){
             <div className="dre-custom-heading"><span>(−) Deduções e Impostos sobre Vendas</span><small>2.01 + 2.02 + 2.03</small><strong className="negative">{money(-deducoes)}</strong></div>
             <div className="dre-section-rows">
               {detailLine("2.01","Impostos sobre vendas",-expenseForCode("2.01"))}
-              {detailLine("2.02","Devoluções de vendas",-expenseForCode("2.02"))}
-              {detailLine("2.03","Descontos e abatimentos sobre vendas",-expenseForCode("2.03"))}
+              {detailLine("2.02","Devoluções e descontos concedidos",-expenseForCode("2.02"))}
+              {detailLine("2.03","Tarifas de boletos e meios de pagamento",-expenseForCode("2.03"))}
             </div>
           </section>
           {subtotal("(=) RECEITA LÍQUIDA",receitaLiquida)}
@@ -283,10 +283,10 @@ export function FinancePage(){
           <section className="dre-custom-section">
             <div className="dre-custom-heading"><span>(−) Despesas Operacionais</span><small>4.01 + 4.02 + 4.03 + 4.04</small><strong className="negative">{money(-despesasOperacionais)}</strong></div>
             <div className="dre-section-rows">
-              {detailLine("4.01","Despesas administrativas",-expenseForCode("4.01"))}
-              {detailLine("4.02","Despesas comerciais",-expenseForCode("4.02"))}
+              {detailLine("4.01","Despesas de produção (indiretas)",-expenseForCode("4.01"))}
+              {detailLine("4.02","Despesas comerciais e logística",-expenseForCode("4.02"))}
               {detailLine("4.03","Despesas com pessoal",-expenseForCode("4.03"))}
-              {detailLine("4.04","Despesas operacionais da fábrica",-expenseForCode("4.04"))}
+              {detailLine("4.04","Despesas administrativas",-expenseForCode("4.04"))}
             </div>
           </section>
           {subtotal("(=) LUCRO OPERACIONAL (EBITDA)",ebitda,"Lucro da operação da fábrica")}
