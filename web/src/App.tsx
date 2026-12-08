@@ -13,6 +13,7 @@ import {
   CircleDollarSign,
   ClipboardList,
   Factory,
+  FileText,
   Gauge,
   LayoutDashboard,
   LockKeyhole,
@@ -36,7 +37,8 @@ import ProductsPage from './modules/ProductsPage'
 import ProductionPage from './modules/ProductionPage'
 import StockPanel from './modules/StockPanel'
 import { ClientsPage, OrdersPage, SellersPage } from './modules/CommercialPages'
-import { FinancePage, ReportsPage } from './modules/FinanceReportsPage'
+import { ReportsPage } from './modules/FinanceReportsPage'
+import { FinancePage, SuppliersPage, ChartAccountsPage, FinancialEntriesPage } from './modules/FinancialPages'
 import { BillingPage, SalesSummaryPage } from './modules/SalesPages'
 
 type Profile = {
@@ -99,6 +101,9 @@ const navigation: NavItem[] = [
   { label: 'Vendedores', icon: UserRound, section: 'COMERCIAL' },
   { label: 'Faturamento', icon: Banknote, section: 'COMERCIAL' },
   { label: 'Resumo vendas', icon: TrendingUp, section: 'COMERCIAL' },
+  { label: 'Fornecedores', icon: Building2, section: 'FINANCEIRO' },
+  { label: 'Plano de contas', icon: FileText, section: 'FINANCEIRO' },
+  { label: 'Contas', icon: Banknote, section: 'FINANCEIRO' },
   { label: 'Equipe', icon: Users, section: 'ADMINISTRAÇÃO' },
 ]
 
@@ -599,6 +604,9 @@ function App() {
     'Vendedores': 'Gerencie os vendedores e seus dados comerciais.',
     'Faturamento': 'Acompanhe as parcelas de pedidos entregues e marque os recebimentos.',
     'Resumo vendas': 'Analise vendas entregues, recompras, clientes e desempenho dos vendedores.',
+    'Fornecedores': 'Cadastre e consulte fornecedores vinculados às despesas e contas da empresa.',
+    'Plano de contas': 'Organize as classificações que alimentam os grupos da DRE.',
+    'Contas': 'Cadastre despesas e receitas, acompanhe vencimentos e registre baixas.',
     'Equipe': 'A administração e as permissões dos funcionários serão configuradas aqui.',
   }
   const pageDescription = pageDescriptions[activePage] || 'Módulo do sistema.'
@@ -612,7 +620,7 @@ function App() {
         <div className="sidebar-brand"><BrandLogo compact /></div>
         <div className="workspace-label">PAINEL DA EMPRESA</div>
         <nav className="navigation">
-          {['GESTÃO', 'OPERAÇÃO', 'CADASTROS', 'COMERCIAL', 'ADMINISTRAÇÃO'].map((section) => (
+          {['GESTÃO', 'OPERAÇÃO', 'CADASTROS', 'COMERCIAL', 'FINANCEIRO', 'ADMINISTRAÇÃO'].map((section) => (
             <div className="nav-section" key={section}>
               <span className="nav-heading">{section}</span>
               {navigation.filter((item) => item.section === section).map((item) => {
@@ -783,6 +791,12 @@ function App() {
             <BillingPage />
           ) : activePage === 'Resumo vendas' ? (
             <SalesSummaryPage />
+          ) : activePage === 'Fornecedores' ? (
+            <SuppliersPage />
+          ) : activePage === 'Plano de contas' ? (
+            <ChartAccountsPage />
+          ) : activePage === 'Contas' ? (
+            <FinancialEntriesPage />
           ) : (
             <section className="content-card coming-soon">
               <div className="coming-icon"><PageIcon size={27} /></div>
