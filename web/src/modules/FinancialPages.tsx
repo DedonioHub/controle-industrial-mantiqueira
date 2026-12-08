@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Archive, ArrowDownCircle, ArrowUpCircle, Building2, CalendarDays, Check, ChevronDown, CircleDollarSign, Edit3, FileText, Plus, RefreshCw, Save, Search, Trash2, TrendingDown, TrendingUp, X } from 'lucide-react'
+import { Archive, ArrowDownCircle, Building2, Check, ChevronDown, CircleDollarSign, Edit3, FileText, Plus, RefreshCw, Save, Search, Trash2, TrendingDown, TrendingUp, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 const db=supabase as any
@@ -8,7 +8,6 @@ const qty=(v:number)=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).f
 const isoToday=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const startMonth=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01'}
 const dateLabel=(v:string|null|undefined)=>v?new Date(v.slice(0,10)+'T12:00:00').toLocaleDateString('pt-BR'):'—'
-const dateTimeLabel=(v:string)=>new Date(v).toLocaleString('pt-BR')
 const errorText=(e:unknown,fallback:string)=>e instanceof Error?e.message:fallback
 const groupNames:Record<number,string>={
   1:'Receitas',2:'Deduções / Impostos sobre receita',3:'Custos (COGS/serviço)',
