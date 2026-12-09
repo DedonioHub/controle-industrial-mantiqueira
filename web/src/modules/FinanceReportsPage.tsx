@@ -93,8 +93,8 @@ type ReportPeriod = {
   duration_minutes:number; frequency_hz:number; bags:number; total_kg:number
 }
 type ReportMovement = {
-  production_id:string|null; movement_date:string; raw_material_id:string; quantity_kg:number;
-  raw_materials:{name:string}|null
+  production_id:string|null; movement_date:string; raw_material_id:string; quantity_kg:number; unit:string;
+  raw_materials:{name:string;unit:string}|null
 }
 type ReportPreset = 'week'|'month'|'year'|'custom'
 type ChartDatum = {label:string;value:number;detail?:string}
@@ -277,37 +277,36 @@ export function ReportsPage() {
       return
     }
     setLoading(true);setMessage('')
-    const [recordsResult,productsResult]=await Promise.all([
+    const [recordsResult,productsResult,movementResult]=await Promise.all([
       supabase.from('production_records')
         .select('id,product_id,production_date,bags,total_kg,ingredient_cost,estimated_revenue,start_time,end_time,total_minutes,stoppage_minutes,notes')
         .gte('production_date',appliedFrom).lte('production_date',appliedTo)
         .order('production_date',{ascending:true}),
       supabase.from('products').select('id,name,brand'),
+      supabase.from('stock_movements')
+        .select('production_id,movement_date,raw_material_id,quantity_kg,unit,raw_materials(name,unit)')
+        .eq('movement_type','exit').gte('movement_date',appliedFrom).lte('movement_date',appliedTo)
+        .order('movement_date',{ascending:true}),
     ])
-    if(recordsResult.error||productsResult.error) {
-      setMessage(recordsResult.error?.message||productsResult.error?.message||'Não foi possível carregar os relatórios.')
+    if(recordsResult.error||productsResult.error||movementResult.error) {
+      setMessage(recordsResult.error?.message||productsResult.error?.message||movementResult.error?.message||'Não foi possível carregar os relatórios.')
       setLoading(false);return
     }
     const baseRows=(recordsResult.data||[]) as ReportRow[]
     const ids=baseRows.map(row=>row.id)
     if(ids.length) {
-      const [periodResult,movementResult]=await Promise.all([
-        supabase.from('production_periods')
-          .select('production_id,period_number,start_time,end_time,duration_minutes,frequency_hz,bags,total_kg')
-          .in('production_id',ids).order('production_id').order('period_number'),
-        supabase.from('stock_movements')
-          .select('production_id,movement_date,raw_material_id,quantity_kg,raw_materials(name)')
-          .eq('movement_type','exit').gte('movement_date',appliedFrom).lte('movement_date',appliedTo),
-      ])
-      if(periodResult.error||movementResult.error) {
-        setMessage(periodResult.error?.message||movementResult.error?.message||'Não foi possível carregar os detalhes dos gráficos.')
+      const periodResult=await supabase.from('production_periods')
+        .select('production_id,period_number,start_time,end_time,duration_minutes,frequency_hz,bags,total_kg')
+        .in('production_id',ids).order('production_id').order('period_number')
+      if(periodResult.error) {
+        setMessage(periodResult.error.message||'Não foi possível carregar os detalhes dos gráficos.')
         setLoading(false);return
       }
       setPeriods((periodResult.data||[]) as unknown as ReportPeriod[])
-      setMovements(((movementResult.data||[]) as unknown as ReportMovement[]).filter(item=>item.production_id!==null))
     } else {
-      setPeriods([]);setMovements([])
+      setPeriods([])
     }
+    setMovements((movementResult.data||[]) as unknown as ReportMovement[])
     setRows(baseRows)
     setProducts(productsResult.data||[])
     setLoading(false)
@@ -373,17 +372,31 @@ export function ReportsPage() {
     return buckets.map(item=>({...item,detail:item.label+': '+number(item.value,0)+' sacos estimados pela distribuição do período'}))
   },[rows,periods])
 
+  const dailyConsumption=useMemo(()=>{
+    const grouped=new Map<string,{key:string;date:string;name:string;unit:string;quantity:number}>()
+    for(const item of movements){
+      const unit=item.unit||item.raw_materials?.unit||'kg'
+      const name=item.raw_materials?.name||'Matéria-prima'
+      const key=item.movement_date+'|'+item.raw_material_id
+      const old=grouped.get(key)||{key,date:item.movement_date,name,unit,quantity:0}
+      old.quantity+=Number(item.quantity_kg||0)
+      grouped.set(key,old)
+    }
+    return [...grouped.values()].sort((a,b)=>b.date.localeCompare(a.date)||a.name.localeCompare(b.name))
+  },[movements])
+
+  const kgMovements=useMemo(()=>movements.filter(item=>(item.unit||item.raw_materials?.unit||'kg')==='kg'),[movements])
   const materialChart=useMemo(()=>{
-    const daySet=new Set(movements.map(item=>item.movement_date))
+    const daySet=new Set(kgMovements.map(item=>item.movement_date))
     const labels=[...daySet].sort()
-    const names=[...new Set(movements.map(item=>item.raw_materials?.name||'Matéria-prima'))]
+    const names=[...new Set(kgMovements.map(item=>item.raw_materials?.name||'Matéria-prima'))]
     const palette=['#d8af49','#82b8d1','#9dc78d','#bd9bd8','#d68d75','#7fc7ba']
     const series=names.map((name,index)=>({
       name,color:palette[index%palette.length],
-      values:labels.map(date=>movements.filter(item=>item.movement_date===date&&(item.raw_materials?.name||'Matéria-prima')===name).reduce((sum,item)=>sum+Number(item.quantity_kg),0)),
+      values:labels.map(date=>kgMovements.filter(item=>item.movement_date===date&&(item.raw_materials?.name||'Matéria-prima')===name).reduce((sum,item)=>sum+Number(item.quantity_kg),0)),
     }))
     return {labels:labels.map(date=>parseDateISO(date).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})),series}
-  },[movements])
+  },[kgMovements])
 
   const rangeLabel=parseDateISO(appliedFrom).toLocaleDateString('pt-BR')+' até '+parseDateISO(appliedTo).toLocaleDateString('pt-BR')
 
@@ -415,7 +428,12 @@ export function ReportsPage() {
     <section className="report-chart-grid">
       <BarChart title="Unidades produzidas por dia" subtitle="Total de sacos registrados em cada dia." items={unitsPerDay} unit="Sacos produzidos"/>
       <LineChart title="Unidades produzidas por hora" subtitle="Cada ponto mostra quantos sacos foram estimados em cada hora, distribuindo o total do apontamento pela duração dos períodos." items={unitsPerHour} unit="Sacos estimados por hora"/>
-      <MultiLineChart title="Matéria-prima consumida por dia" subtitle="Baixas de estoque vinculadas a apontamentos de produção." labels={materialChart.labels} series={materialChart.series}/>
+      <MultiLineChart title="Matéria-prima consumida por dia" subtitle="Consumo de matérias-primas controladas em kg, baixado do estoque." labels={materialChart.labels} series={materialChart.series}/>
+    </section>
+
+    <section className="content-card module-card">
+      <div className="module-card-title"><div><span className="overline">CONSUMO DE ESTOQUE</span><h2>Histórico de consumo diário de matéria-prima</h2><p className="form-hint">Quantidades baixadas por dia, apresentadas na unidade cadastrada de cada material.</p></div></div>
+      {loading?<div className="module-empty">Carregando consumo diário...</div>:dailyConsumption.length===0?<div className="module-empty"><Wheat size={23}/><strong>Nenhum consumo registrado neste período.</strong><span>As saídas de matérias-primas, embalagens e lenha aparecerão aqui.</span></div>:<div className="table-scroll"><table className="module-table"><thead><tr><th>Data</th><th>Matéria-prima</th><th>Quantidade consumida</th><th>Unidade</th></tr></thead><tbody>{dailyConsumption.map(item=><tr key={item.key}><td>{parseDateISO(item.date).toLocaleDateString('pt-BR')}</td><td><strong>{item.name}</strong></td><td>{number(item.quantity,3)}</td><td>{item.unit==='unidade'?'unidades':item.unit==='metro'?'metros':item.unit}</td></tr>)}</tbody></table></div>}
     </section>
 
     <section className="content-card module-card">
