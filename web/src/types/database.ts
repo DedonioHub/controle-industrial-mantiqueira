@@ -86,6 +86,46 @@ export type Database = {
           },
         ]
       }
+      product_packaging_items: {
+        Row: {
+          id: string
+          product_id: string
+          raw_material_id: string
+          quantity_per_bag: number
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          product_id: string
+          raw_material_id: string
+          quantity_per_bag: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          product_id?: string
+          raw_material_id?: string
+          quantity_per_bag?: number
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_packaging_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_packaging_items_raw_material_id_fkey"
+            columns: ["raw_material_id"]
+            isOneToOne: false
+            referencedRelation: "raw_materials"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       production_periods: {
         Row: {
           bags: number
@@ -317,6 +357,7 @@ export type Database = {
           quantity_kg: number
           raw_material_id: string
           unit_cost: number
+          unit: string
         }
         ComputedFields: never
         Insert: {
@@ -330,6 +371,7 @@ export type Database = {
           quantity_kg: number
           raw_material_id: string
           unit_cost?: number
+          unit?: string
         }
         Update: {
           created_at?: string
@@ -342,6 +384,7 @@ export type Database = {
           quantity_kg?: number
           raw_material_id?: string
           unit_cost?: number
+          unit?: string
         }
         Relationships: [
           {
@@ -422,6 +465,19 @@ export type Database = {
           p_name: string
           p_product_id: string | null
           p_sale_price: number
+        }
+        Returns: string
+      }
+      save_product_with_formula_v3: {
+        Args: {
+          p_bag_weight_kg: number
+          p_brand: string
+          p_commission_rate: number
+          p_formula: Json
+          p_name: string
+          p_product_id: string | null
+          p_sale_price: number
+          p_packaging: Json
         }
         Returns: string
       }
