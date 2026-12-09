@@ -312,6 +312,7 @@ export type Database = {
         Row: {
           active: boolean
           cost_per_kg: number
+          cpv_account_code: string
           created_at: string
           id: string
           minimum_stock_kg: number
@@ -324,6 +325,7 @@ export type Database = {
         Insert: {
           active?: boolean
           cost_per_kg?: number
+          cpv_account_code?: string
           created_at?: string
           id?: string
           minimum_stock_kg?: number
@@ -335,6 +337,7 @@ export type Database = {
         Update: {
           active?: boolean
           cost_per_kg?: number
+          cpv_account_code?: string
           created_at?: string
           id?: string
           minimum_stock_kg?: number
