@@ -422,7 +422,6 @@ export function ChartAccountsPage(){
   const [form,setForm]=usePersistentDraft<AccountForm>('chart-account-form',emptyAccount())
   const [editingId,setEditingId]=usePersistentDraft<string|null>('chart-account-editing-id',null)
   const [search,setSearch]=useState('')
-  const [showArchived,setShowArchived]=useState(false)
   const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [message,setMessage]=useState('')
   async function load(){
     setLoading(true);const {data,error}=await db.from('chart_accounts').select('*').order('code',{ascending:true})
@@ -432,8 +431,8 @@ export function ChartAccountsPage(){
   useEffect(()=>{void load()},[])
   const visible=useMemo(()=>rows.filter(row=>{
     const hay=[row.code,row.name,row.description,groupNames[row.dre_group]].join(' ').toLowerCase()
-    return (showArchived||row.active)&&(!search||hay.includes(search.toLowerCase()))
-  }),[rows,showArchived,search])
+    return !search||hay.includes(search.toLowerCase())
+  }),[rows,search])
   function reset(){setForm(emptyAccount());setEditingId(null)}
   function edit(row:Account){setEditingId(row.id);setForm({code:row.code,name:row.name,dre_group:row.dre_group,direction:row.direction,description:row.description});window.scrollTo({top:0,behavior:'smooth'})}
   function change<K extends keyof AccountForm>(key:K,value:AccountForm[K]){
@@ -495,8 +494,8 @@ export function ChartAccountsPage(){
       </form>
     </section>
     <section className="content-card finance-list-card">
-      <div className="module-card-title"><div><span className="overline">HISTÓRICO</span><h2>Contas do plano</h2><p className="form-hint">Todas as contas cadastradas são exibidas. Use a pesquisa para localizar rapidamente.</p></div><button type="button" className="secondary-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={14} className={loading?'spin':''}/> Atualizar</button></div>
-      <div className="finance-toolbar chart-account-toolbar"><div className="finance-search"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Pesquisar código, nome ou grupo..."/></div><button type="button" className="secondary-button" onClick={()=>setShowArchived(v=>!v)}><Archive size={14}/>{showArchived?'Ocultar arquivadas':'Mostrar arquivadas'}</button></div>
+      <div className="module-card-title"><div><span className="overline">HISTÓRICO</span><h2>Contas do plano</h2><p className="form-hint">Todas as contas, inclusive arquivadas, são exibidas. Use a pesquisa para localizar rapidamente.</p></div><button type="button" className="secondary-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={14} className={loading?'spin':''}/> Atualizar</button></div>
+      <div className="finance-toolbar chart-account-toolbar"><div className="finance-search"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Pesquisar código, nome ou grupo..."/></div></div>
       {loading?<div className="module-empty">Carregando plano de contas...</div>:visible.length===0?<div className="module-empty">Nenhuma conta encontrada.</div>:<div className="table-scroll chart-account-table-wrap"><table className="module-table chart-account-table"><thead><tr><th>Código</th><th>Conta</th><th>Grupo</th><th>Situação</th><th>Ações</th></tr></thead><tbody>{visible.map(row=><tr key={row.id}><td><strong>{row.code}</strong></td><td><strong>{row.name}</strong><small className="cell-subtitle">{row.description}</small></td><td>{row.dre_group} — {groupNames[row.dre_group]}</td><td><span className={row.active?'table-status ok':'table-status warning'}>{row.active?'Ativa':'Arquivada'}</span></td><td><div className="table-actions"><button type="button" className="small-action" onClick={()=>edit(row)}><Edit3 size={13}/> Editar</button>{row.active?<button type="button" className="small-action danger-text" onClick={()=>void remove(row)} disabled={saving}><Trash2 size={13}/> Excluir</button>:<button type="button" className="small-action" onClick={()=>void restore(row)}><Check size={13}/> Reativar</button>}</div></td></tr>)}</tbody></table></div>}
     </section>
     {message&&<div className="module-message">{message}</div>}

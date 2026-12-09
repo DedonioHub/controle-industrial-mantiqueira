@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 type MaterialUnit='kg'|'unidade'|'metro'
 type Material = { id:string; name:string; unit:MaterialUnit; cost_per_kg:number; stock_kg:number; active:boolean; cpv_account_code:string }
 type Movement = {
-  id:string; movement_date:string; movement_type:'entry'|'exit'; quantity_kg:number
+  id:string; movement_date:string; movement_type:'entry'|'exit'; quantity_kg:number; unit:MaterialUnit
   unit_cost:number; description:string; production_id:string|null; raw_materials:{name:string;unit:MaterialUnit;cpv_account_code:string}|null
 }
 type Draft = {
@@ -49,7 +49,7 @@ export default function MaterialsPage({userId}:{userId:string}) {
   async function load(from=appliedFrom,to=appliedTo) {
     setLoading(true)
     let movementQuery=supabase.from('stock_movements')
-      .select('id,movement_date,movement_type,quantity_kg,unit_cost,description,production_id,raw_materials(name,unit,cpv_account_code)')
+      .select('id,movement_date,movement_type,quantity_kg,unit,unit_cost,description,production_id,raw_materials(name,unit,cpv_account_code)')
       .order('movement_date',{ascending:false}).order('created_at',{ascending:false})
     if(from) movementQuery=movementQuery.gte('movement_date',from)
     if(to) movementQuery=movementQuery.lte('movement_date',to)
@@ -192,7 +192,7 @@ export default function MaterialsPage({userId}:{userId:string}) {
             <td>{new Date(movement.movement_date+'T12:00:00').toLocaleDateString('pt-BR')}</td>
             <td><strong>{movement.raw_materials?.name||'Matéria-prima'}</strong></td>
             <td><span className={movement.movement_type==='entry'?'table-status ok':'table-status warning'}>{movement.movement_type==='entry'?'Entrada':'Saída'}</span></td>
-            <td>{number(Number(movement.quantity_kg))} {movement.raw_materials?.unit||'kg'}</td>
+            <td>{number(Number(movement.quantity_kg))} {movement.unit||movement.raw_materials?.unit||'kg'}</td>
             <td>{money(Number(movement.unit_cost))}</td>
             <td>{movement.raw_materials?.cpv_account_code||'3.01'}</td>
             <td>{movement.description||'—'}</td>
