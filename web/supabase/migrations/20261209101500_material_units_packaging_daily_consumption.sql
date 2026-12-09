@@ -1,7 +1,12 @@
 -- Multi-unit raw-material inventory and automatic product packaging consumption.
 -- Numeric legacy fields remain unchanged; their values use the material's unit.
-ALTER TABLE public.raw_materials
-  ADD CONSTRAINT raw_materials_unit_check CHECK (unit IN ('kg','unidade','metro'));
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='raw_materials_unit_check' AND conrelid='public.raw_materials'::regclass) THEN
+    ALTER TABLE public.raw_materials ADD CONSTRAINT raw_materials_unit_check CHECK (unit IN ('kg','unidade','metro'));
+  END IF;
+END;
+$;
 
 ALTER TABLE public.stock_movements
   ADD COLUMN IF NOT EXISTS unit text NOT NULL DEFAULT 'kg';
@@ -11,10 +16,15 @@ SET unit=rm.unit
 FROM public.raw_materials rm
 WHERE rm.id=sm.raw_material_id AND sm.unit='kg' AND rm.unit<>'kg';
 
-ALTER TABLE public.stock_movements
-  ADD CONSTRAINT stock_movements_unit_check CHECK (unit IN ('kg','unidade','metro'));
+DO $
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='stock_movements_unit_check' AND conrelid='public.stock_movements'::regclass) THEN
+    ALTER TABLE public.stock_movements ADD CONSTRAINT stock_movements_unit_check CHECK (unit IN ('kg','unidade','metro'));
+  END IF;
+END;
+$;
 
-CREATE TABLE public.product_packaging_items (
+CREATE TABLE IF NOT EXISTS public.product_packaging_items (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   product_id uuid NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
   raw_material_id uuid NOT NULL REFERENCES public.raw_materials(id) ON DELETE RESTRICT,
