@@ -77,7 +77,7 @@ export default function ProductsPage({userId}:{userId:string}) {
     const saveDraft=()=>{
       try {
         const draft:ProductDraft={editingId,name,brand,bagWeight,salePrice,commissionRate,formula,packaging}
-        const hasContent=Boolean(name.trim() || editingId || brand!=='Mantiqueira Pet' || bagWeight!=='15' || salePrice!=='0' || commissionRate!=='0' || formula.some(line=>line.raw_material_id || line.quantity_kg))
+        const hasContent=Boolean(name.trim() || editingId || brand!=='Mantiqueira Pet' || bagWeight!=='15' || salePrice!=='0' || commissionRate!=='0' || formula.some(line=>line.raw_material_id || line.quantity_kg) || packaging.some(line=>line.raw_material_id || line.quantity_per_bag))
         if(hasContent) localStorage.setItem(draftKey,JSON.stringify(draft))
         else localStorage.removeItem(draftKey)
       } catch { /* Browser storage may be disabled; the form remains usable. */ }
