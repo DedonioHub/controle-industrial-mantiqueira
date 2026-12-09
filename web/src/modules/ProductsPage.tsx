@@ -233,7 +233,7 @@ export default function ProductsPage({userId}:{userId:string}) {
               <td>{n(Number(product.bag_weight_kg))} kg</td>
               <td>{money(Number(product.sale_price))}</td>
               <td>{Number(product.commission_rate||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%</td>
-              <td>{(formulas[product.id] || []).length} ingredientes</td>
+              <td>{(formulas[product.id] || []).length} ingredientes · {(packagingByProduct[product.id]||[]).length} embalagens</td>
               <td><span className={product.active ? 'table-status ok' : 'table-status'}>{product.active ? 'Ativo' : 'Arquivado'}</span></td>
               <td><div className="table-actions">
                 <button type="button" className="small-action" onClick={() => editProduct(product)}><Edit3 size={14} /> {product.active ? 'Editar' : 'Editar / reativar'}</button>
