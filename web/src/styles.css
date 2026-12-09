@@ -1114,3 +1114,23 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   .dre-custom-heading > span { font-size:9px; }
   .dre-custom-section .dre-section-rows { padding-left:8px; padding-right:8px; }
 }
+
+
+/* Plano de contas: lista compacta, contida no painel e sem largura excedente. */
+.chart-account-toolbar { align-items:center; margin-top:10px; }
+.chart-account-toolbar .finance-search { flex:1 1 260px; max-width:100%; min-width:0; }
+.chart-account-table-wrap { width:100%; max-width:100%; min-width:0; overflow-x:auto; overscroll-behavior-x:contain; }
+.chart-account-table { width:100%; min-width:700px; table-layout:fixed; }
+.chart-account-table th:nth-child(1),.chart-account-table td:nth-child(1) { width:74px; }
+.chart-account-table th:nth-child(2),.chart-account-table td:nth-child(2) { width:27%; }
+.chart-account-table th:nth-child(3),.chart-account-table td:nth-child(3) { width:30%; }
+.chart-account-table th:nth-child(4),.chart-account-table td:nth-child(4) { width:94px; }
+.chart-account-table th:nth-child(5),.chart-account-table td:nth-child(5) { width:174px; }
+.chart-account-table td { overflow-wrap:anywhere; }
+.chart-account-table .table-actions { display:flex; flex-wrap:wrap; gap:5px; }
+.chart-account-table .small-action { white-space:nowrap; }
+@media (max-width:760px) {
+  .chart-account-toolbar { align-items:stretch; }
+  .chart-account-toolbar > button { align-self:flex-start; }
+  .finance-form-card,.finance-list-card { padding:13px; }
+}
