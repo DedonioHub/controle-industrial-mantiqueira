@@ -3,15 +3,16 @@ import { Archive, Edit3, Package, Plus, RefreshCw, Save, Trash2 } from 'lucide-r
 import { supabase } from '../lib/supabase'
 import type { Json } from '../types/database'
 
-type Material = { id: string; name: string }
+type Material = { id: string; name: string; unit:'kg'|'unidade'|'metro' }
 type Product = { id: string; name: string; brand: string; bag_weight_kg: number; sale_price: number; commission_rate:number; active: boolean }
 type FormulaLine = { raw_material_id: string; quantity_kg: string }
+type PackagingLine = { raw_material_id:string; quantity_per_bag:string }
 
 const money = (value: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
 const n = (value: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(value)
 
 type ProductDraft = {
-  editingId:string|null; name:string; brand:string; bagWeight:string; salePrice:string; commissionRate:string; formula:FormulaLine[]
+  editingId:string|null; name:string; brand:string; bagWeight:string; salePrice:string; commissionRate:string; formula:FormulaLine[]; packaging:PackagingLine[]
 }
 function readProductDraft(key:string):Partial<ProductDraft>|null {
   try {
@@ -27,6 +28,7 @@ export default function ProductsPage({userId}:{userId:string}) {
   const [products, setProducts] = useState<Product[]>([])
   const [materials, setMaterials] = useState<Material[]>([])
   const [formulas, setFormulas] = useState<Record<string, FormulaLine[]>>({})
+  const [packagingByProduct,setPackagingByProduct]=useState<Record<string,PackagingLine[]>>({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
@@ -37,17 +39,19 @@ export default function ProductsPage({userId}:{userId:string}) {
   const [salePrice, setSalePrice] = useState(draftSeed?.salePrice||'0')
   const [commissionRate,setCommissionRate]=useState(draftSeed?.commissionRate||'0')
   const [formula, setFormula] = useState<FormulaLine[]>(draftSeed?.formula?.length ? draftSeed.formula : [{ raw_material_id: '', quantity_kg: '' }])
+  const [packaging,setPackaging] = useState<PackagingLine[]>(draftSeed?.packaging?.length ? draftSeed.packaging : [])
   const [showArchived, setShowArchived] = useState(false)
 
   async function load() {
     setLoading(true)
-    const [p, m, f] = await Promise.all([
+    const [p, m, f, pack] = await Promise.all([
       supabase.from('products').select('id,name,brand,bag_weight_kg,sale_price,commission_rate,active').order('name'),
-      supabase.from('raw_materials').select('id,name').eq('active', true).order('name'),
+      supabase.from('raw_materials').select('id,name,unit').eq('active', true).order('name'),
       supabase.from('product_formula_items').select('product_id,raw_material_id,quantity_kg'),
+      supabase.from('product_packaging_items').select('product_id,raw_material_id,quantity_per_bag'),
     ])
-    if (p.error || m.error || f.error) {
-      setMessage(p.error?.message || m.error?.message || f.error?.message || 'Falha ao carregar cadastros.')
+    if (p.error || m.error || f.error || pack.error) {
+      setMessage(p.error?.message || m.error?.message || f.error?.message || pack.error?.message || 'Falha ao carregar cadastros.')
     } else {
       const allProducts = (p.data || []) as Product[]
       setProducts(showArchived ? allProducts : allProducts.filter(product => product.active))
@@ -58,6 +62,12 @@ export default function ProductsPage({userId}:{userId:string}) {
         grouped[row.product_id].push({ raw_material_id: row.raw_material_id, quantity_kg: String(row.quantity_kg) })
       }
       setFormulas(grouped)
+      const packaged:Record<string,PackagingLine[]>={}
+      for (const row of pack.data||[]) {
+        if(!packaged[row.product_id])packaged[row.product_id]=[]
+        packaged[row.product_id].push({raw_material_id:row.raw_material_id,quantity_per_bag:String(row.quantity_per_bag)})
+      }
+      setPackagingByProduct(packaged)
     }
     setLoading(false)
   }
@@ -66,7 +76,7 @@ export default function ProductsPage({userId}:{userId:string}) {
   useEffect(() => {
     const saveDraft=()=>{
       try {
-        const draft:ProductDraft={editingId,name,brand,bagWeight,salePrice,commissionRate,formula}
+        const draft:ProductDraft={editingId,name,brand,bagWeight,salePrice,commissionRate,formula,packaging}
         const hasContent=Boolean(name.trim() || editingId || brand!=='Mantiqueira Pet' || bagWeight!=='15' || salePrice!=='0' || commissionRate!=='0' || formula.some(line=>line.raw_material_id || line.quantity_kg))
         if(hasContent) localStorage.setItem(draftKey,JSON.stringify(draft))
         else localStorage.removeItem(draftKey)
@@ -80,7 +90,7 @@ export default function ProductsPage({userId}:{userId:string}) {
       window.removeEventListener('pagehide',saveDraft)
       document.removeEventListener('visibilitychange',saveDraft)
     }
-  },[draftKey,editingId,name,brand,bagWeight,salePrice,commissionRate,formula])
+  },[draftKey,editingId,name,brand,bagWeight,salePrice,commissionRate,formula,packaging])
 
   function resetForm() {
     setEditingId(null)
@@ -90,6 +100,7 @@ export default function ProductsPage({userId}:{userId:string}) {
     setSalePrice('0')
     setCommissionRate('0')
     setFormula([{ raw_material_id: '', quantity_kg: '' }])
+    setPackaging([])
   }
 
   function editProduct(product: Product) {
@@ -100,9 +111,12 @@ export default function ProductsPage({userId}:{userId:string}) {
     setSalePrice(String(product.sale_price))
     setCommissionRate(String(product.commission_rate||0))
     const savedFormula = formulas[product.id] || []
+    setPackaging((packagingByProduct[product.id]||[]).map(line=>({...line})))
     setFormula(savedFormula.length ? savedFormula.map(line => ({ ...line })) : [{ raw_material_id: '', quantity_kg: '' }])
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+
+  function updatePackagingLine(index:number,field:keyof PackagingLine,value:string){setPackaging(current=>current.map((line,i)=>i===index?{...line,[field]:value}:line))}
 
   function updateLine(index: number, field: keyof FormulaLine, value: string) {
     setFormula(current => current.map((line, i) => i === index ? { ...line, [field]: value } : line))
@@ -115,10 +129,12 @@ export default function ProductsPage({userId}:{userId:string}) {
     try {
       const prepared = formula.filter(line => line.raw_material_id && Number(line.quantity_kg) > 0)
       if (!prepared.length) throw new Error('Adicione ao menos um ingrediente à fórmula.')
+      const preparedPackaging=packaging.filter(line=>line.raw_material_id&&Number(line.quantity_per_bag)>0)
+      if(new Set(preparedPackaging.map(line=>line.raw_material_id)).size!==preparedPackaging.length)throw new Error('A embalagem não pode repetir o mesmo material.')
       if (new Set(prepared.map(line => line.raw_material_id)).size !== prepared.length) {
         throw new Error('A fórmula não pode repetir a mesma matéria-prima.')
       }
-      const { error } = await supabase.rpc('save_product_with_formula_v2', {
+      const { error } = await supabase.rpc('save_product_with_formula_v3', {
         p_name: name.trim(),
         p_brand: brand.trim(),
         p_bag_weight_kg: Number(bagWeight),
@@ -129,6 +145,7 @@ export default function ProductsPage({userId}:{userId:string}) {
           raw_material_id: line.raw_material_id,
           quantity_kg: Number(line.quantity_kg),
         })) as unknown as Json,
+        p_packaging:preparedPackaging.map(line=>({raw_material_id:line.raw_material_id,quantity_per_bag:Number(line.quantity_per_bag)})) as unknown as Json,
       })
       if (error) throw error
       setMessage(editingId ? 'Produto atualizado e ativado com sucesso.' : 'Produto cadastrado com sucesso.')
@@ -179,12 +196,19 @@ export default function ProductsPage({userId}:{userId:string}) {
           </div>
           <div className="formula-editor-heading"><strong>Composição da fórmula</strong><span>Peso total: {n(formulaWeight)} kg</span></div>
           {formula.map((line, index) => <div className="module-form-row formula-line" key={index}>
-            <label>Matéria-prima<select value={line.raw_material_id} onChange={e => updateLine(index, 'raw_material_id', e.target.value)} required><option value="">Selecione</option>{materials.map(material => <option key={material.id} value={material.id}>{material.name}</option>)}</select></label>
+            <label>Matéria-prima<select value={line.raw_material_id} onChange={e => updateLine(index, 'raw_material_id', e.target.value)} required><option value="">Selecione</option>{materials.filter(material=>material.unit==='kg').map(material => <option key={material.id} value={material.id}>{material.name}</option>)}</select></label>
             <label>Quantidade (kg)<input type="number" min="0.0001" step="0.0001" value={line.quantity_kg} onChange={e => updateLine(index, 'quantity_kg', e.target.value)} required /></label>
             <button type="button" className="icon-button danger-button" onClick={() => setFormula(current => current.length > 1 ? current.filter((_, i) => i !== index) : current)} aria-label="Remover ingrediente"><Trash2 size={16} /></button>
           </div>)}
+          <div className="formula-editor-heading"><strong>Embalagens por saco produzido</strong><span>Ex.: 1 embalagem para cada saco de {bagWeight||'15'} kg</span></div>
+          {packaging.map((line,index)=><div className="module-form-row formula-line" key={'pack-'+index}>
+            <label>Embalagem<select value={line.raw_material_id} onChange={e=>updatePackagingLine(index,'raw_material_id',e.target.value)}><option value="">Selecione</option>{materials.filter(material=>material.unit==='unidade').map(material=><option key={material.id} value={material.id}>{material.name}</option>)}</select></label>
+            <label>Quantidade por saco (unidades)<input type="number" min="0.0001" step="0.0001" value={line.quantity_per_bag} onChange={e=>updatePackagingLine(index,'quantity_per_bag',e.target.value)} placeholder="1"/></label>
+            <button type="button" className="icon-button danger-button" onClick={()=>setPackaging(current=>current.filter((_,i)=>i!==index))} aria-label="Remover embalagem"><Trash2 size={16}/></button>
+          </div>)}
           <div className="form-actions">
             <button type="button" className="secondary-button" onClick={() => setFormula(current => [...current, { raw_material_id: '', quantity_kg: '' }])}><Plus size={15} /> Adicionar ingrediente</button>
+            <button type="button" className="secondary-button" onClick={()=>setPackaging(current=>[...current,{raw_material_id:'',quantity_per_bag:'1'}])}><Plus size={15}/> Adicionar embalagem</button>
             <div className="form-actions-right">
               {editingId && <button type="button" className="secondary-button" onClick={resetForm}>Cancelar edição</button>}
               <button className="primary-button" disabled={saving || !materials.length}><Save size={16} /> {saving ? 'Salvando...' : 'Salvar produto'}</button>
