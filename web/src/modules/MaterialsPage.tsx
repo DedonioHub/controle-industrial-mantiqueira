@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
-type Material = { id:string; name:string; cost_per_kg:number; stock_kg:number; active:boolean; cpv_account_code:string }
+type MaterialUnit='kg'|'unidade'|'metro'
+type Material = { id:string; name:string; unit:MaterialUnit; cost_per_kg:number; stock_kg:number; active:boolean; cpv_account_code:string }
 type Movement = {
   id:string; movement_date:string; movement_type:'entry'|'exit'; quantity_kg:number
-  unit_cost:number; description:string; production_id:string|null; raw_materials:{name:string;cpv_account_code:string}|null
+  unit_cost:number; description:string; production_id:string|null; raw_materials:{name:string;unit:MaterialUnit;cpv_account_code:string}|null
 }
 type Draft = {
-  name:string; cost:string; minimum:string; materialId:string; movementType:'entry'|'exit'
+  name:string; unit:MaterialUnit; cost:string; minimum:string; materialId:string; movementType:'entry'|'exit'
   quantity:string; unitCost:string; movementDate:string; description:string; cpvAccountCode:string
 }
 function today() {
@@ -30,6 +31,7 @@ export default function MaterialsPage({userId}:{userId:string}) {
   const [saving,setSaving]=useState(false)
   const [message,setMessage]=useState('')
   const [name,setName]=useState(draftSeed?.name||'')
+  const [unit,setUnit]=useState<MaterialUnit>(draftSeed?.unit||'kg')
   const [cost,setCost]=useState(draftSeed?.cost||'0')
   const [minimum,setMinimum]=useState(draftSeed?.minimum||'0')
   const [materialId,setMaterialId]=useState(draftSeed?.materialId||'')
@@ -47,13 +49,13 @@ export default function MaterialsPage({userId}:{userId:string}) {
   async function load(from=appliedFrom,to=appliedTo) {
     setLoading(true)
     let movementQuery=supabase.from('stock_movements')
-      .select('id,movement_date,movement_type,quantity_kg,unit_cost,description,production_id,raw_materials(name,cpv_account_code)')
+      .select('id,movement_date,movement_type,quantity_kg,unit_cost,description,production_id,raw_materials(name,unit,cpv_account_code)')
       .order('movement_date',{ascending:false}).order('created_at',{ascending:false})
     if(from) movementQuery=movementQuery.gte('movement_date',from)
     if(to) movementQuery=movementQuery.lte('movement_date',to)
     movementQuery=movementQuery.limit(from||to?200:10)
     const [materialsResult,movementsResult]=await Promise.all([
-      supabase.from('raw_materials').select('id,name,cost_per_kg,stock_kg,active,cpv_account_code').eq('active',true).order('name'),
+      supabase.from('raw_materials').select('id,name,unit,cost_per_kg,stock_kg,active,cpv_account_code').eq('active',true).order('name'),
       movementQuery,
     ])
     if(materialsResult.error||movementsResult.error) {
@@ -73,8 +75,8 @@ export default function MaterialsPage({userId}:{userId:string}) {
   useEffect(()=>{
     const persist=()=>{
       try {
-        const draft:Draft={name,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description,cpvAccountCode}
-        const hasContent=Boolean(name.trim()||cost!=='0'||minimum!=='0'||quantity||unitCost||description.trim()||movementDate!==today())
+        const draft:Draft={name,unit,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description,cpvAccountCode}
+        const hasContent=Boolean(name.trim()||unit!=='kg'||cost!=='0'||minimum!=='0'||quantity||unitCost||description.trim()||movementDate!==today())
         if(hasContent)localStorage.setItem(draftKey,JSON.stringify(draft))
         else localStorage.removeItem(draftKey)
       } catch { /* Browser storage may be disabled. */ }
@@ -87,16 +89,16 @@ export default function MaterialsPage({userId}:{userId:string}) {
       window.removeEventListener('pagehide',persist)
       document.removeEventListener('visibilitychange',persist)
     }
-  },[draftKey,name,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description,cpvAccountCode])
+  },[draftKey,name,unit,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description,cpvAccountCode])
 
   async function createMaterial(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();setSaving(true);setMessage('')
     try {
       const {error}=await supabase.from('raw_materials').insert({
-        name:name.trim(),cost_per_kg:Number(cost),minimum_stock_kg:Number(minimum),stock_kg:0,cpv_account_code:cpvAccountCode,
+        name:name.trim(),unit,cost_per_kg:Number(cost),minimum_stock_kg:Number(minimum),stock_kg:0,cpv_account_code:cpvAccountCode,
       })
       if(error)throw error
-      setName('');setCost('0');setMinimum('0');setCpvAccountCode('3.01')
+      setName('');setUnit('kg');setCost('0');setMinimum('0');setCpvAccountCode('3.01')
       setMessage('Matéria-prima cadastrada. Informe o estoque físico inicial pela movimentação de entrada.')
       await load()
     } catch(error) {
@@ -117,7 +119,7 @@ export default function MaterialsPage({userId}:{userId:string}) {
         p_unit_cost:movementType==='entry'?Number(unitCost):0,p_movement_date:movementDate,p_description:description.trim(),
       })
       if(error)throw error
-      setMessage('Movimentação salva. Novo saldo: '+number(Number(data))+' kg.')
+      setMessage('Movimentação salva. Novo saldo: '+number(Number(data))+' '+(items.find(item=>item.id===materialId)?.unit||'kg')+'.')
       setQuantity('');setUnitCost('');setDescription('')
       await load()
     } catch(error) {
@@ -144,27 +146,28 @@ export default function MaterialsPage({userId}:{userId:string}) {
       <section className="content-card module-card">
         <div className="module-card-title"><div><span className="overline">CADASTRO</span><h2>Nova matéria-prima</h2></div><div className="module-icon gold"><Plus size={19}/></div></div>
         <form className="module-form" onSubmit={createMaterial}>
-          <label>Nome<input value={name} onChange={event=>setName(event.target.value)} placeholder="Ex.: Milho" required/></label>
+          <label>Nome<input value={name} onChange={event=>setName(event.target.value)} placeholder="Ex.: Milho, Saco de ração, Lenha" required/></label>
+          <label>Unidade de controle<select value={unit} onChange={event=>{setUnit(event.target.value as MaterialUnit);if(event.target.value==='unidade')setCpvAccountCode('3.03')}}><option value="kg">Quilograma (kg)</option><option value="unidade">Unidade (embalagens)</option><option value="metro">Metro (lenha)</option></select></label>
           <div className="module-form-row">
-            <label>Custo por kg (R$)<input type="number" min="0" step="0.0001" value={cost} onChange={event=>setCost(event.target.value)} required/></label>
-            <label>Estoque mínimo (kg)<input type="number" min="0" step="0.1" value={minimum} onChange={event=>setMinimum(event.target.value)} required/></label>
+            <label>Custo por {unit==='kg'?'kg':unit==='unidade'?'unidade':'metro'} (R$)<input type="number" min="0" step="0.0001" value={cost} onChange={event=>setCost(event.target.value)} required/></label>
+            <label>Estoque mínimo ({unit==='kg'?'kg':unit==='unidade'?'unidades':'metros'})<input type="number" min="0" step="0.1" value={minimum} onChange={event=>setMinimum(event.target.value)} required/></label>
             <label>Classificação do custo na DRE<select value={cpvAccountCode} onChange={event=>setCpvAccountCode(event.target.value)}><option value="3.01">3.01 · Matéria-prima (grãos, farinhas e proteínas)</option><option value="3.02">3.02 · Núcleos, vitaminas e aditivos</option><option value="3.03">3.03 · Embalagens e rótulos</option><option value="3.04">3.04 · Frete capitalizado no estoque</option><option value="3.05">3.05 · Quebras e perdas de produção</option></select></label>
           </div>
           <button className="primary-button" disabled={saving}><Plus size={16}/> Cadastrar matéria-prima</button>
-          <p className="form-hint">O cadastro começa com saldo zero. Use uma entrada para informar o estoque físico inicial.</p>
+          <p className="form-hint">O cadastro começa com saldo zero. Use uma entrada para informar o estoque físico inicial na unidade escolhida.</p>
         </form>
       </section>
 
       <section className="content-card module-card">
         <div className="module-card-title"><div><span className="overline">MOVIMENTAÇÃO</span><h2>Entrada ou saída</h2></div><div className="module-icon blue"><ArrowDownToLine size={19}/></div></div>
         <form className="module-form" onSubmit={saveMovement}>
-          <label>Matéria-prima<select value={materialId} onChange={event=>{setMaterialId(event.target.value);setCpvAccountCode(items.find(item=>item.id===event.target.value)?.cpv_account_code||'3.01')}} required><option value="">Selecione</option>{items.map(item=><option key={item.id} value={item.id}>{item.name} · saldo {number(Number(item.stock_kg))} kg</option>)}</select></label>
+          <label>Matéria-prima<select value={materialId} onChange={event=>{setMaterialId(event.target.value);setCpvAccountCode(items.find(item=>item.id===event.target.value)?.cpv_account_code||'3.01')}} required><option value="">Selecione</option>{items.map(item=><option key={item.id} value={item.id}>{item.name} · saldo {number(Number(item.stock_kg))} {item.unit}</option>)}</select></label>
           <label>Classificação do custo na DRE<select value={cpvAccountCode} onChange={event=>setCpvAccountCode(event.target.value)}><option value="3.01">3.01 · Matéria-prima (grãos, farinhas e proteínas)</option><option value="3.02">3.02 · Núcleos, vitaminas e aditivos</option><option value="3.03">3.03 · Embalagens e rótulos</option><option value="3.04">3.04 · Frete capitalizado no estoque</option><option value="3.05">3.05 · Quebras e perdas de produção</option></select></label>
           <div className="module-form-row">
             <label>Tipo<select value={movementType} onChange={event=>setMovementType(event.target.value as 'entry'|'exit')}><option value="entry">Entrada</option><option value="exit">Saída</option></select></label>
-            <label>Quantidade (kg)<input type="number" min="0.001" step="0.001" value={quantity} onChange={event=>setQuantity(event.target.value)} required/></label>
+            <label>Quantidade ({items.find(item=>item.id===materialId)?.unit||'unidade'})<input type="number" min="0.001" step="0.001" value={quantity} onChange={event=>setQuantity(event.target.value)} required/></label>
           </div>
-          {movementType==='entry'&&<label>Custo de compra por kg (R$)<input type="number" min="0" step="0.0001" value={unitCost} onChange={event=>setUnitCost(event.target.value)} required/></label>}
+          {movementType==='entry'&&<label>Custo de compra por {items.find(item=>item.id===materialId)?.unit||'unidade'} (R$)<input type="number" min="0" step="0.0001" value={unitCost} onChange={event=>setUnitCost(event.target.value)} required/></label>}
           <div className="module-form-row">
             <label>Data<input type="date" value={movementDate} onChange={event=>setMovementDate(event.target.value)} required/></label>
             <label>Descrição<input value={description} onChange={event=>setDescription(event.target.value)} placeholder="Nota, fornecedor..."/></label>
@@ -184,12 +187,12 @@ export default function MaterialsPage({userId}:{userId:string}) {
         <span>{(appliedFrom||appliedTo)?'Movimentações no intervalo selecionado':'Exibindo as 10 operações mais recentes'}</span>
       </div>
       {loading?<div className="module-empty">Carregando movimentações...</div>:movements.length===0?<div className="module-empty"><ArrowDownToLine size={22}/><strong>Nenhuma movimentação registrada.</strong><span>As entradas, saídas e baixas automáticas aparecerão aqui.</span></div>:(
-        <div className="table-scroll"><table className="module-table"><thead><tr><th>Data</th><th>Matéria-prima</th><th>Tipo</th><th>Quantidade</th><th>Custo/kg</th><th>Classificação DRE</th><th>Descrição</th><th>Ações</th></tr></thead><tbody>
+        <div className="table-scroll"><table className="module-table"><thead><tr><th>Data</th><th>Matéria-prima</th><th>Tipo</th><th>Quantidade</th><th>Custo/unidade</th><th>Classificação DRE</th><th>Descrição</th><th>Ações</th></tr></thead><tbody>
           {movements.map(movement=><tr key={movement.id}>
             <td>{new Date(movement.movement_date+'T12:00:00').toLocaleDateString('pt-BR')}</td>
             <td><strong>{movement.raw_materials?.name||'Matéria-prima'}</strong></td>
             <td><span className={movement.movement_type==='entry'?'table-status ok':'table-status warning'}>{movement.movement_type==='entry'?'Entrada':'Saída'}</span></td>
-            <td>{number(Number(movement.quantity_kg))} kg</td>
+            <td>{number(Number(movement.quantity_kg))} {movement.raw_materials?.unit||'kg'}</td>
             <td>{money(Number(movement.unit_cost))}</td>
             <td>{movement.raw_materials?.cpv_account_code||'3.01'}</td>
             <td>{movement.description||'—'}</td>
