@@ -34,7 +34,7 @@ jobs:
         run: npx electron-builder --win nsis --publish never
 
       - name: Disponibilizar instalador
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: Mantiqueira-Industrial-Windows
           path: release/*.exe
