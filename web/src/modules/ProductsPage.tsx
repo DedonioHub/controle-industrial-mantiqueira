@@ -3,7 +3,11 @@ import { Archive, Edit3, Package, Plus, RefreshCw, Save, Trash2 } from 'lucide-r
 import { supabase } from '../lib/supabase'
 import type { Json } from '../types/database'
 
-type Material = { id: string; name: string; unit:'kg'|'unidade'|'metro' }
+type MaterialUnit='kg'|'unidade'|'metro'
+type Material = { id: string; name: string; unit:MaterialUnit }
+function isMaterialUnit(value:string):value is MaterialUnit {
+  return value==='kg'||value==='unidade'||value==='metro'
+}
 type Product = { id: string; name: string; brand: string; bag_weight_kg: number; sale_price: number; commission_rate:number; active: boolean }
 type FormulaLine = { raw_material_id: string; quantity_kg: string }
 type PackagingLine = { raw_material_id:string; quantity_per_bag:string }
@@ -55,7 +59,7 @@ export default function ProductsPage({userId}:{userId:string}) {
     } else {
       const allProducts = (p.data || []) as Product[]
       setProducts(showArchived ? allProducts : allProducts.filter(product => product.active))
-      setMaterials(m.data || [])
+      setMaterials((m.data || []).filter((material):material is Material=>isMaterialUnit(material.unit)))
       const grouped: Record<string, FormulaLine[]> = {}
       for (const row of f.data || []) {
         if (!grouped[row.product_id]) grouped[row.product_id] = []
@@ -130,6 +134,10 @@ export default function ProductsPage({userId}:{userId:string}) {
       const prepared = formula.filter(line => line.raw_material_id && Number(line.quantity_kg) > 0)
       if (!prepared.length) throw new Error('Adicione ao menos um ingrediente à fórmula.')
       const preparedPackaging=packaging.filter(line=>line.raw_material_id&&Number(line.quantity_per_bag)>0)
+      const formulaMaterialIds=new Set(materials.filter(material=>material.unit==='kg').map(material=>material.id))
+      const packagingMaterialIds=new Set(materials.filter(material=>material.unit==='unidade').map(material=>material.id))
+      if(prepared.some(line=>!formulaMaterialIds.has(line.raw_material_id)))throw new Error('A fórmula da ração só pode usar matérias-primas cadastradas em kg.')
+      if(preparedPackaging.some(line=>!packagingMaterialIds.has(line.raw_material_id)))throw new Error('Os materiais de embalagem precisam estar cadastrados com unidade de controle Unidade.')
       if(new Set(preparedPackaging.map(line=>line.raw_material_id)).size!==preparedPackaging.length)throw new Error('A embalagem não pode repetir o mesmo material.')
       if (new Set(prepared.map(line => line.raw_material_id)).size !== prepared.length) {
         throw new Error('A fórmula não pode repetir a mesma matéria-prima.')
@@ -179,6 +187,8 @@ export default function ProductsPage({userId}:{userId:string}) {
   }
 
   const formulaWeight = formula.reduce((sum, line) => sum + Number(line.quantity_kg || 0), 0)
+  const formulaMaterials=materials.filter(material=>material.unit==='kg')
+  const packagingMaterials=materials.filter(material=>material.unit==='unidade')
 
   return (
     <div className="module-stack">
@@ -196,13 +206,13 @@ export default function ProductsPage({userId}:{userId:string}) {
           </div>
           <div className="formula-editor-heading"><strong>Composição da fórmula</strong><span>Peso total: {n(formulaWeight)} kg</span></div>
           {formula.map((line, index) => <div className="module-form-row formula-line" key={index}>
-            <label>Matéria-prima<select value={line.raw_material_id} onChange={e => updateLine(index, 'raw_material_id', e.target.value)} required><option value="">Selecione</option>{materials.filter(material=>material.unit==='kg').map(material => <option key={material.id} value={material.id}>{material.name}</option>)}</select></label>
+            <label>Matéria-prima<select value={line.raw_material_id} onChange={e => updateLine(index, 'raw_material_id', e.target.value)} required><option value="">Selecione</option>{formulaMaterials.map(material => <option key={material.id} value={material.id}>{material.name}</option>)}</select></label>
             <label>Quantidade (kg)<input type="number" min="0.0001" step="0.0001" value={line.quantity_kg} onChange={e => updateLine(index, 'quantity_kg', e.target.value)} required /></label>
             <button type="button" className="icon-button danger-button" onClick={() => setFormula(current => current.length > 1 ? current.filter((_, i) => i !== index) : current)} aria-label="Remover ingrediente"><Trash2 size={16} /></button>
           </div>)}
           <div className="formula-editor-heading"><strong>Embalagens por saco produzido</strong><span>Ex.: 1 embalagem para cada saco de {bagWeight||'15'} kg</span></div>
           {packaging.map((line,index)=><div className="module-form-row formula-line" key={'pack-'+index}>
-            <label>Embalagem<select value={line.raw_material_id} onChange={e=>updatePackagingLine(index,'raw_material_id',e.target.value)}><option value="">Selecione</option>{materials.filter(material=>material.unit==='unidade').map(material=><option key={material.id} value={material.id}>{material.name}</option>)}</select></label>
+            <label>Embalagem<select value={line.raw_material_id} onChange={e=>updatePackagingLine(index,'raw_material_id',e.target.value)}><option value="">Selecione</option>{packagingMaterials.map(material=><option key={material.id} value={material.id}>{material.name}</option>)}</select></label>
             <label>Quantidade por saco (unidades)<input type="number" min="0.0001" step="0.0001" value={line.quantity_per_bag} onChange={e=>updatePackagingLine(index,'quantity_per_bag',e.target.value)} placeholder="1"/></label>
             <button type="button" className="icon-button danger-button" onClick={()=>setPackaging(current=>current.filter((_,i)=>i!==index))} aria-label="Remover embalagem"><Trash2 size={16}/></button>
           </div>)}
@@ -211,10 +221,11 @@ export default function ProductsPage({userId}:{userId:string}) {
             <button type="button" className="secondary-button" onClick={()=>setPackaging(current=>[...current,{raw_material_id:'',quantity_per_bag:'1'}])}><Plus size={15}/> Adicionar embalagem</button>
             <div className="form-actions-right">
               {editingId && <button type="button" className="secondary-button" onClick={resetForm}>Cancelar edição</button>}
-              <button className="primary-button" disabled={saving || !materials.length}><Save size={16} /> {saving ? 'Salvando...' : 'Salvar produto'}</button>
+              <button className="primary-button" disabled={saving || !formulaMaterials.length}><Save size={16} /> {saving ? 'Salvando...' : 'Salvar produto'}</button>
             </div>
           </div>
-          {!materials.length && <p className="form-hint">Cadastre matérias-primas ativas antes de criar fórmulas.</p>}
+          {!formulaMaterials.length && <p className="form-hint">Cadastre ao menos uma matéria-prima com unidade kg antes de criar fórmulas. Materiais em unidade ou metro não entram na composição da ração.</p>}
+          {!packagingMaterials.length && <p className="form-hint">Para controlar sacos e embalagens automaticamente, cadastre o material de embalagem com unidade Unidade na tela de estoque.</p>}
         </form>
       </section>
 
