@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   ArrowUpRight,
@@ -32,17 +32,23 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './lib/supabase'
-import MaterialsPage from './modules/MaterialsPage'
-import ProductsPage from './modules/ProductsPage'
-import ProductionPage from './modules/ProductionPage'
-import StockPanel from './modules/StockPanel'
-import { ClientsPage, OrdersPage, SellersPage } from './modules/CommercialPages'
-import { ReportsPage } from './modules/FinanceReportsPage'
-import { CashFlowPage } from './modules/CashFlowPage'
-import FinancialDashboardPage from './modules/FinancialDashboardPage'
-import { FinancePage, SuppliersPage, ChartAccountsPage, FinancialEntriesPage } from './modules/FinancialPages'
-import { BillingPage, SalesSummaryPage } from './modules/SalesPages'
-import SellerDashboardPage from './modules/SellerDashboardPage'
+const MaterialsPage = lazy(() => import('./modules/MaterialsPage'))
+const ProductsPage = lazy(() => import('./modules/ProductsPage'))
+const ProductionPage = lazy(() => import('./modules/ProductionPage'))
+const StockPanel = lazy(() => import('./modules/StockPanel'))
+const ClientsPage = lazy(() => import('./modules/CommercialPages').then(module => ({ default: module.ClientsPage })))
+const OrdersPage = lazy(() => import('./modules/CommercialPages').then(module => ({ default: module.OrdersPage })))
+const SellersPage = lazy(() => import('./modules/CommercialPages').then(module => ({ default: module.SellersPage })))
+const ReportsPage = lazy(() => import('./modules/FinanceReportsPage').then(module => ({ default: module.ReportsPage })))
+const CashFlowPage = lazy(() => import('./modules/CashFlowPage').then(module => ({ default: module.CashFlowPage })))
+const FinancialDashboardPage = lazy(() => import('./modules/FinancialDashboardPage'))
+const FinancePage = lazy(() => import('./modules/FinancialPages').then(module => ({ default: module.FinancePage })))
+const SuppliersPage = lazy(() => import('./modules/FinancialPages').then(module => ({ default: module.SuppliersPage })))
+const ChartAccountsPage = lazy(() => import('./modules/FinancialPages').then(module => ({ default: module.ChartAccountsPage })))
+const FinancialEntriesPage = lazy(() => import('./modules/FinancialPages').then(module => ({ default: module.FinancialEntriesPage })))
+const BillingPage = lazy(() => import('./modules/SalesPages').then(module => ({ default: module.BillingPage })))
+const SalesSummaryPage = lazy(() => import('./modules/SalesPages').then(module => ({ default: module.SalesSummaryPage })))
+const SellerDashboardPage = lazy(() => import('./modules/SellerDashboardPage'))
 
 type Profile = {
   id: string
@@ -680,6 +686,7 @@ function App() {
             )}
           </div>
 
+          <Suspense fallback={<div className="module-empty">Carregando módulo...</div>}>
           {activePage === 'Painel da Produção' ? (
             <>
               <section className="metric-grid dashboard-metrics">
@@ -821,6 +828,7 @@ function App() {
               <button type="button" className="secondary-button" onClick={() => setActivePage('Painel da Produção')}>Voltar ao Painel da Produção</button>
             </section>
           )}
+          </Suspense>
 
           <footer className="page-footer"><span>© {new Date().getFullYear()} Mantiqueira Pet</span><span>Gestão industrial integrada</span></footer>
         </div>
