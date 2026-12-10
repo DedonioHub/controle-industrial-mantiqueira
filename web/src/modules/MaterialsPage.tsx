@@ -110,6 +110,8 @@ export default function MaterialsPage({userId}:{userId:string}) {
     try {
       if(editingMaterialId){
         if(openingStock==='')throw new Error('Informe o saldo físico na unidade selecionada.')
+        const existing=items.find(item=>item.id===editingMaterialId)
+        if(existing&&existing.unit!==unit&&!window.confirm('Você está alterando a unidade de '+existing.name+' de '+existing.unit+' para '+unit+'. O saldo antigo não será convertido. Confirme o saldo físico na nova unidade antes de salvar.'))return
         const {data,error}=await supabase.rpc('update_raw_material_unit',{
           p_raw_material_id:editingMaterialId,p_name:name.trim(),p_unit:unit,
           p_cost_per_unit:Number(cost),p_minimum_stock:Number(minimum),
@@ -180,7 +182,7 @@ export default function MaterialsPage({userId}:{userId:string}) {
           </div>
           {editingMaterialId&&<label>Saldo físico atual ({unit==='kg'?'kg':unit==='unidade'?'unidades':'metros'})<input type="number" min="0" step="0.001" value={openingStock} onChange={event=>setOpeningStock(event.target.value)} required/><small className="cell-subtitle">Informe a quantidade realmente disponível na unidade selecionada. Ao trocar a unidade, este campo é zerado para evitar conversão indevida do saldo antigo.</small></label>}
           <div className="form-actions"><button className="primary-button" disabled={saving}><Plus size={16}/>{saving?'Salvando...':editingMaterialId?'Salvar alterações':'Cadastrar matéria-prima'}</button>{editingMaterialId&&<button type="button" className="secondary-button" onClick={clearMaterialForm}>Cancelar edição</button>}</div>
-          <p className="form-hint">O cadastro começa com saldo zero. Use uma entrada para informar o estoque físico inicial na unidade escolhida.</p>
+          <p className="form-hint">{editingMaterialId?'O saldo informado será o novo estoque físico. As movimentações históricas manterão a unidade original.':'O cadastro começa com saldo zero. Use uma entrada para informar o estoque físico inicial na unidade escolhida.'}</p>
         </form>
       </section>
 
