@@ -14,11 +14,11 @@ SET search_path TO ''
 AS $function$
 DECLARE
   v_old_unit text;
+  v_production_id uuid;
 BEGIN
   IF NOT (SELECT private.is_active_admin()) THEN
     RAISE EXCEPTION 'Acesso administrativo necessário.';
   END IF;
-
   IF p_name IS NULL OR length(trim(p_name))=0 THEN
     RAISE EXCEPTION 'Informe o nome da matéria-prima.';
   END IF;
@@ -38,17 +38,13 @@ BEGIN
   FROM public.raw_materials
   WHERE id=p_raw_material_id AND active=true
   FOR UPDATE;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Matéria-prima não encontrada ou inativa.';
-  END IF;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Matéria-prima não encontrada ou inativa.'; END IF;
 
   IF p_unit<>'kg' AND EXISTS (
     SELECT 1 FROM public.product_formula_items WHERE raw_material_id=p_raw_material_id
   ) THEN
     RAISE EXCEPTION 'Esta matéria-prima participa de fórmulas de ração. Remova-a das fórmulas antes de mudar para unidade ou metro.';
   END IF;
-
   IF p_unit<>'unidade' AND EXISTS (
     SELECT 1 FROM public.product_packaging_items WHERE raw_material_id=p_raw_material_id
   ) THEN
@@ -56,17 +52,13 @@ BEGIN
   END IF;
 
   UPDATE public.raw_materials
-  SET name=trim(p_name),
-      unit=p_unit,
-      cost_per_kg=p_cost_per_unit,
-      minimum_stock_kg=p_minimum_stock,
-      stock_kg=0,
-      cpv_account_code=p_cpv_account_code,
-      updated_at=now()
+  SET name=trim(p_name),unit=p_unit,cost_per_kg=p_cost_per_unit,
+      minimum_stock_kg=p_minimum_stock,stock_kg=0,
+      cpv_account_code=p_cpv_account_code,updated_at=now()
   WHERE id=p_raw_material_id;
 
-  -- Historical movements keep their original unit snapshot.
-  -- The counted physical stock is recorded as a new opening movement in the selected unit.
+  -- Historical movements keep their original unit and unit cost. Recounted stock
+  -- is recorded as a new opening movement in the selected unit.
   IF p_opening_stock>0 THEN
     INSERT INTO public.stock_movements(
       raw_material_id,movement_type,quantity_kg,unit_cost,unit,movement_date,
@@ -84,9 +76,19 @@ BEGIN
     WHERE id=p_raw_material_id;
   END IF;
 
+  -- Reclassify historical finished-goods CPV if the DRE account changed.
+  FOR v_production_id IN
+    SELECT DISTINCT production_id
+    FROM public.stock_movements
+    WHERE raw_material_id=p_raw_material_id
+      AND movement_type='exit'
+      AND production_id IS NOT NULL
+  LOOP
+    PERFORM private.refresh_finished_goods_cpv_for_production(v_production_id);
+  END LOOP;
+
   RETURN p_opening_stock;
 END;
 $function$;
-
 REVOKE ALL ON FUNCTION public.update_raw_material_unit(uuid,text,text,numeric,numeric,numeric,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.update_raw_material_unit(uuid,text,text,numeric,numeric,numeric,text) TO authenticated;
