@@ -3,7 +3,7 @@ import { ArrowDownToLine, ArrowUpFromLine, Edit3, Plus, RefreshCw, Trash2 } from
 import { supabase } from '../lib/supabase'
 
 type MaterialUnit='kg'|'unidade'|'metro'
-type Material = { id:string; name:string; unit:MaterialUnit; cost_per_kg:number; stock_kg:number; active:boolean; cpv_account_code:string }
+type Material = { id:string; name:string; unit:MaterialUnit; cost_per_kg:number; stock_kg:number; minimum_stock_kg:number; active:boolean; cpv_account_code:string }
 type Movement = {
   id:string; movement_date:string; movement_type:'entry'|'exit'; quantity_kg:number; unit:MaterialUnit
   unit_cost:number; description:string; production_id:string|null; raw_materials:{name:string;unit:MaterialUnit;cpv_account_code:string}|null
@@ -57,7 +57,7 @@ export default function MaterialsPage({userId}:{userId:string}) {
     if(to) movementQuery=movementQuery.lte('movement_date',to)
     movementQuery=movementQuery.limit(from||to?200:10)
     const [materialsResult,movementsResult]=await Promise.all([
-      supabase.from('raw_materials').select('id,name,unit,cost_per_kg,stock_kg,active,cpv_account_code').eq('active',true).order('name'),
+      supabase.from('raw_materials').select('id,name,unit,cost_per_kg,stock_kg,minimum_stock_kg,active,cpv_account_code').eq('active',true).order('name'),
       movementQuery,
     ])
     if(materialsResult.error||movementsResult.error) {
