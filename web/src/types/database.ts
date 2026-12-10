@@ -442,6 +442,18 @@ export type Database = {
         }
         Returns: number
       }
+      update_raw_material_unit: {
+        Args: {
+          p_raw_material_id: string
+          p_name: string
+          p_unit: string
+          p_cost_per_unit: number
+          p_minimum_stock: number
+          p_opening_stock: number
+          p_cpv_account_code: string
+        }
+        Returns: number
+      }
       update_production: {
         Args: {
           p_production_id: string
