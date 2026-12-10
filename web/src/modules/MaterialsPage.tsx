@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, Edit3, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 type MaterialUnit='kg'|'unidade'|'metro'
@@ -9,7 +9,7 @@ type Movement = {
   unit_cost:number; description:string; production_id:string|null; raw_materials:{name:string;unit:MaterialUnit;cpv_account_code:string}|null
 }
 type Draft = {
-  name:string; unit:MaterialUnit; cost:string; minimum:string; materialId:string; movementType:'entry'|'exit'
+  editMaterialId:string; openingStock:string; name:string; unit:MaterialUnit; cost:string; minimum:string; materialId:string; movementType:'entry'|'exit'
   quantity:string; unitCost:string; movementDate:string; description:string; cpvAccountCode:string
 }
 function today() {
@@ -30,6 +30,8 @@ export default function MaterialsPage({userId}:{userId:string}) {
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [message,setMessage]=useState('')
+  const [editingMaterialId,setEditingMaterialId]=useState<string|null>(draftSeed?.editMaterialId||null)
+  const [openingStock,setOpeningStock]=useState(draftSeed?.openingStock||'')
   const [name,setName]=useState(draftSeed?.name||'')
   const [unit,setUnit]=useState<MaterialUnit>(draftSeed?.unit||'kg')
   const [cost,setCost]=useState(draftSeed?.cost||'0')
@@ -75,8 +77,8 @@ export default function MaterialsPage({userId}:{userId:string}) {
   useEffect(()=>{
     const persist=()=>{
       try {
-        const draft:Draft={name,unit,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description,cpvAccountCode}
-        const hasContent=Boolean(name.trim()||unit!=='kg'||cost!=='0'||minimum!=='0'||quantity||unitCost||description.trim()||movementDate!==today())
+        const draft:Draft={editMaterialId:editingMaterialId||'',openingStock,name,unit,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description,cpvAccountCode}
+        const hasContent=Boolean(editingMaterialId||openingStock||name.trim()||unit!=='kg'||cost!=='0'||minimum!=='0'||quantity||unitCost||description.trim()||movementDate!==today())
         if(hasContent)localStorage.setItem(draftKey,JSON.stringify(draft))
         else localStorage.removeItem(draftKey)
       } catch { /* Browser storage may be disabled. */ }
@@ -89,20 +91,43 @@ export default function MaterialsPage({userId}:{userId:string}) {
       window.removeEventListener('pagehide',persist)
       document.removeEventListener('visibilitychange',persist)
     }
-  },[draftKey,name,unit,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description,cpvAccountCode])
+  },[draftKey,editingMaterialId,openingStock,name,unit,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description,cpvAccountCode])
+
+  function clearMaterialForm(){
+    setEditingMaterialId(null);setOpeningStock('')
+    setName('');setUnit('kg');setCost('0');setMinimum('0');setCpvAccountCode('3.01')
+  }
+
+  function editMaterial(item:Material){
+    setEditingMaterialId(item.id);setName(item.name);setUnit(item.unit||'kg')
+    setCost(String(item.cost_per_kg));setMinimum(String(item.minimum_stock_kg||0))
+    setOpeningStock(String(item.stock_kg));setCpvAccountCode(item.cpv_account_code||'3.01')
+    window.scrollTo({top:0,behavior:'smooth'})
+  }
 
   async function createMaterial(event:React.FormEvent<HTMLFormElement>) {
     event.preventDefault();setSaving(true);setMessage('')
     try {
-      const {error}=await supabase.from('raw_materials').insert({
-        name:name.trim(),unit,cost_per_kg:Number(cost),minimum_stock_kg:Number(minimum),stock_kg:0,cpv_account_code:cpvAccountCode,
-      })
-      if(error)throw error
-      setName('');setUnit('kg');setCost('0');setMinimum('0');setCpvAccountCode('3.01')
-      setMessage('Matéria-prima cadastrada. Informe o estoque físico inicial pela movimentação de entrada.')
+      if(editingMaterialId){
+        if(openingStock==='')throw new Error('Informe o saldo físico na unidade selecionada.')
+        const {data,error}=await supabase.rpc('update_raw_material_unit',{
+          p_raw_material_id:editingMaterialId,p_name:name.trim(),p_unit:unit,
+          p_cost_per_unit:Number(cost),p_minimum_stock:Number(minimum),
+          p_opening_stock:Number(openingStock),p_cpv_account_code:cpvAccountCode,
+        })
+        if(error)throw error
+        setMessage('Cadastro atualizado. Estoque físico registrado: '+number(Number(data))+' '+(unit==='unidade'?'unidades':unit==='metro'?'metros':'kg')+'.')
+      }else{
+        const {error}=await supabase.from('raw_materials').insert({
+          name:name.trim(),unit,cost_per_kg:Number(cost),minimum_stock_kg:Number(minimum),stock_kg:0,cpv_account_code:cpvAccountCode,
+        })
+        if(error)throw error
+        setMessage('Matéria-prima cadastrada. Informe o estoque físico inicial pela movimentação de entrada.')
+      }
+      clearMaterialForm()
       await load()
     } catch(error) {
-      setMessage(error instanceof Error?error.message:'Não foi possível cadastrar a matéria-prima.')
+      setMessage(error instanceof Error?error.message:'Não foi possível salvar a matéria-prima.')
     } finally {setSaving(false)}
   }
 
@@ -144,16 +169,17 @@ export default function MaterialsPage({userId}:{userId:string}) {
   return <div className="module-stack">
     <div className="module-columns">
       <section className="content-card module-card">
-        <div className="module-card-title"><div><span className="overline">CADASTRO</span><h2>Nova matéria-prima</h2></div><div className="module-icon gold"><Plus size={19}/></div></div>
+        <div className="module-card-title"><div><span className="overline">{editingMaterialId?'EDIÇÃO':'CADASTRO'}</span><h2>{editingMaterialId?'Editar matéria-prima':'Nova matéria-prima'}</h2></div><div className="module-icon gold"><Plus size={19}/></div></div>
         <form className="module-form" onSubmit={createMaterial}>
           <label>Nome<input value={name} onChange={event=>setName(event.target.value)} placeholder="Ex.: Milho, Saco de ração, Lenha" required/></label>
-          <label>Unidade de controle<select value={unit} onChange={event=>{setUnit(event.target.value as MaterialUnit);if(event.target.value==='unidade')setCpvAccountCode('3.03')}}><option value="kg">Quilograma (kg)</option><option value="unidade">Unidade (embalagens)</option><option value="metro">Metro (lenha)</option></select></label>
+          <label>Unidade de controle<select value={unit} onChange={event=>{const next=event.target.value as MaterialUnit;if(editingMaterialId&&next!==items.find(item=>item.id===editingMaterialId)?.unit)setOpeningStock('');setUnit(next);if(next==='unidade')setCpvAccountCode('3.03')}}><option value="kg">Quilograma (kg)</option><option value="unidade">Unidade (embalagens)</option><option value="metro">Metro (lenha)</option></select></label>
           <div className="module-form-row">
             <label>Custo por {unit==='kg'?'kg':unit==='unidade'?'unidade':'metro'} (R$)<input type="number" min="0" step="0.0001" value={cost} onChange={event=>setCost(event.target.value)} required/></label>
             <label>Estoque mínimo ({unit==='kg'?'kg':unit==='unidade'?'unidades':'metros'})<input type="number" min="0" step="0.1" value={minimum} onChange={event=>setMinimum(event.target.value)} required/></label>
             <label>Classificação do custo na DRE<select value={cpvAccountCode} onChange={event=>setCpvAccountCode(event.target.value)}><option value="3.01">3.01 · Matéria-prima (grãos, farinhas e proteínas)</option><option value="3.02">3.02 · Núcleos, vitaminas e aditivos</option><option value="3.03">3.03 · Embalagens e rótulos</option><option value="3.04">3.04 · Frete capitalizado no estoque</option><option value="3.05">3.05 · Quebras e perdas de produção</option></select></label>
           </div>
-          <button className="primary-button" disabled={saving}><Plus size={16}/> Cadastrar matéria-prima</button>
+          {editingMaterialId&&<label>Saldo físico atual ({unit==='kg'?'kg':unit==='unidade'?'unidades':'metros'})<input type="number" min="0" step="0.001" value={openingStock} onChange={event=>setOpeningStock(event.target.value)} required/><small className="cell-subtitle">Informe a quantidade realmente disponível na unidade selecionada. Ao trocar a unidade, este campo é zerado para evitar conversão indevida do saldo antigo.</small></label>}
+          <div className="form-actions"><button className="primary-button" disabled={saving}><Plus size={16}/>{saving?'Salvando...':editingMaterialId?'Salvar alterações':'Cadastrar matéria-prima'}</button>{editingMaterialId&&<button type="button" className="secondary-button" onClick={clearMaterialForm}>Cancelar edição</button>}</div>
           <p className="form-hint">O cadastro começa com saldo zero. Use uma entrada para informar o estoque físico inicial na unidade escolhida.</p>
         </form>
       </section>
@@ -176,6 +202,13 @@ export default function MaterialsPage({userId}:{userId:string}) {
         </form>
       </section>
     </div>
+
+    <section className="content-card module-card">
+      <div className="module-card-title"><div><span className="overline">CADASTRO DE ESTOQUE</span><h2>Matérias-primas cadastradas</h2><p className="form-hint">Edite o nome, a unidade de controle, o custo e o saldo físico dos materiais.</p></div><button className="secondary-button" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15} className={loading?'spin':''}/> Atualizar</button></div>
+      {loading?<div className="module-empty">Carregando matérias-primas...</div>:items.length===0?<div className="module-empty">Nenhuma matéria-prima cadastrada.</div>:<div className="table-scroll"><table className="module-table"><thead><tr><th>Material</th><th>Unidade</th><th>Saldo atual</th><th>Custo por unidade</th><th>Classificação</th><th>Ação</th></tr></thead><tbody>
+        {items.map(item=><tr key={item.id}><td><strong>{item.name}</strong></td><td>{item.unit}</td><td>{number(Number(item.stock_kg))} {item.unit==='unidade'?'unidades':item.unit==='metro'?'metros':'kg'}</td><td>{money(Number(item.cost_per_kg))}</td><td>{item.cpv_account_code}</td><td><button type="button" className="small-action" onClick={()=>editMaterial(item)} disabled={saving}><Edit3 size={14}/> Editar</button></td></tr>)}
+      </tbody></table></div>}
+    </section>
 
     <section className="content-card module-card">
       <div className="module-card-title"><div><span className="overline">MOVIMENTAÇÕES RECENTES</span><h2>Histórico de entradas e saídas</h2></div><button className="secondary-button" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15} className={loading?'spin':''}/> Atualizar</button></div>
