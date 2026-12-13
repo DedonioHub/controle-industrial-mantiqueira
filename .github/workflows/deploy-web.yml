@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'web/**'
+      - 'cerealista-moreira/**'
       - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
 
@@ -32,10 +33,18 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package.json
-      - name: Instalar dependências
+      - name: Instalar dependências Mantiqueira
         run: npm install
-      - name: Compilar site
+      - name: Compilar site Mantiqueira
         run: npm run build
+      - name: Instalar dependências Cerealista
+        working-directory: cerealista-moreira
+        run: npm install
+      - name: Compilar site Cerealista
+        working-directory: cerealista-moreira
+        run: npm run build
+      - name: Adicionar Cerealista ao site
+        run: mkdir -p dist/cerealista-moreira && cp -R ../cerealista-moreira/dist/. dist/cerealista-moreira/
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v6.0.0
       - name: Preparar arquivos do site
