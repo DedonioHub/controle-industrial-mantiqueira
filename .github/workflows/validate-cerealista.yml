@@ -1,0 +1,29 @@
+name: Validate Cerealista Moreira
+
+on:
+  push:
+    branches: [feature/cerealista-moreira]
+    paths:
+      - 'cerealista-moreira/**'
+      - '.github/workflows/validate-cerealista.yml'
+  pull_request:
+    paths:
+      - 'cerealista-moreira/**'
+      - '.github/workflows/validate-cerealista.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cerealista-moreira
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run build
