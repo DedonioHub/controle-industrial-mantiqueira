@@ -1,9 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Database } from '../types/database'
 
-// The publishable key is intended for browser use. Database access is protected by RLS.
-// Never place a Supabase service_role or secret key in this file.
-export const supabase = createClient<Database>(
+// Auth usa a conta já existente; os dados da Cerealista ficam no dispositivo
+// e não são enviados às tabelas comerciais ou industriais do Supabase.
+export const supabase = createClient(
   'https://uunhewtaphufpdhtiguz.supabase.co',
   'sb_publishable_j7w7iQqwlIyf5IZvVPYoAw_KJOKZlkd',
   {
