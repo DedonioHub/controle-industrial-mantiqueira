@@ -27,6 +27,12 @@ jobs:
     steps:
       - name: Baixar código
         uses: actions/checkout@v7.0.1
+      - name: Baixar branch Fio de Ouro
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: feature/fio-de-ouro
+          path: fio-source
+
       - name: Configurar Node.js
         uses: actions/setup-node@v7.2.0
         with:
@@ -43,8 +49,16 @@ jobs:
       - name: Compilar site Cerealista
         working-directory: cerealista-moreira
         run: npm run build
+      - name: Instalar dependências Fio de Ouro
+        working-directory: fio-source/web
+        run: npm install
+      - name: Compilar site Fio de Ouro
+        working-directory: fio-source/web
+        run: npm run build
       - name: Adicionar Cerealista ao site
         run: mkdir -p dist/cerealista-moreira && cp -R ../cerealista-moreira/dist/. dist/cerealista-moreira/
+      - name: Adicionar Fio de Ouro ao site
+        run: mkdir -p dist/fio-de-ouro && cp -R ../fio-source/web/dist/. dist/fio-de-ouro/
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v6.0.0
       - name: Preparar arquivos do site
