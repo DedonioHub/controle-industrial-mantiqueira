@@ -2,9 +2,10 @@ name: Publicar Mantiqueira Industrial Web
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/fio-de-ouro]
     paths:
       - 'web/**'
+      - 'cerealista-moreira/**'
       - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
 
@@ -20,24 +21,96 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
     steps:
-      - name: Baixar código
+      - name: Baixar código da branch
         uses: actions/checkout@v7.0.1
+
+      - name: Baixar main para manter os apps publicados
+        if: github.ref == 'refs/heads/feature/fio-de-ouro'
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+          path: main-source
+
       - name: Configurar Node.js
         uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package.json
-      - name: Instalar dependências
+
+      - name: Instalar dependências Mantiqueira
+        if: github.ref == 'refs/heads/main'
+        working-directory: web
         run: npm install
-      - name: Compilar site
+
+      - name: Compilar site Mantiqueira
+        if: github.ref == 'refs/heads/main'
+        working-directory: web
         run: npm run build
+
+      - name: Instalar dependências Cerealista
+        if: github.ref == 'refs/heads/main'
+        working-directory: cerealista-moreira
+        run: npm install
+
+      - name: Compilar site Cerealista
+        if: github.ref == 'refs/heads/main'
+        working-directory: cerealista-moreira
+        run: npm run build
+
+      - name: Adicionar Cerealista ao site
+        if: github.ref == 'refs/heads/main'
+        working-directory: web
+        run: mkdir -p dist/cerealista-moreira && cp -R ../cerealista-moreira/dist/. dist/cerealista-moreira/
+
+      - name: Instalar dependências Fio de Ouro
+        if: github.ref == 'refs/heads/feature/fio-de-ouro'
+        working-directory: web
+        run: npm install
+
+      - name: Compilar Fio de Ouro
+        if: github.ref == 'refs/heads/feature/fio-de-ouro'
+        working-directory: web
+        run: npm run build
+
+      - name: Guardar compilação Fio de Ouro
+        if: github.ref == 'refs/heads/feature/fio-de-ouro'
+        run: mv web/dist fio-dist
+
+      - name: Instalar dependências Mantiqueira da main
+        if: github.ref == 'refs/heads/feature/fio-de-ouro'
+        working-directory: main-source/web
+        run: npm install
+
+      - name: Compilar site Mantiqueira da main
+        if: github.ref == 'refs/heads/feature/fio-de-ouro'
+        working-directory: main-source/web
+        run: npm run build
+
+      - name: Instalar dependências Cerealista da main
+        if: github.ref == 'refs/heads/feature/fio-de-ouro'
+        working-directory: main-source/cerealista-moreira
+        run: npm install
+
+      - name: Compilar site Cerealista da main
+        if: github.ref == 'refs/heads/feature/fio-de-ouro'
+        working-directory: main-source/cerealista-moreira
+        run: npm run build
+
+      - name: Compor Fio de Ouro com os apps atuais
+        if: github.ref == 'refs/heads/feature/fio-de-ouro'
+        run: |
+          mkdir -p web/dist
+          cp -R main-source/web/dist/. web/dist/
+          mkdir -p web/dist/cerealista-moreira
+          cp -R main-source/cerealista-moreira/dist/. web/dist/cerealista-moreira/
+          mkdir -p web/dist/fio-de-ouro
+          cp -R fio-dist/. web/dist/fio-de-ouro/
+
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v6.0.0
+
       - name: Preparar arquivos do site
         uses: actions/upload-pages-artifact@v5.0.0
         with:

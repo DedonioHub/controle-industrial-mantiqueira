@@ -280,6 +280,28 @@ export type Database = {
         }
         Relationships: []
       }
+      fio_de_ouro_state: {
+        Row: {
+          id: string
+          payload: Json
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          payload: Json
+          updated_at?: string
+          updated_by?: string
+        }
+        Update: {
+          id?: string
+          payload?: Json
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           active: boolean

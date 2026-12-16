@@ -1,24 +1,20 @@
-# Mantiqueira Industrial Web
+# Fio de Ouro · Gestão
 
-Nova aplicação web da Mantiqueira Pet, separada do aplicativo Electron legado.
+Painel web para estoque de óleo vegetal, produtos fracionados, envase, vendas e entregas.
 
-## Tecnologias
-- React + TypeScript + Vite
-- Supabase Auth e PostgreSQL
-- GitHub Pages para publicação inicial
+## Desenvolvimento
 
-## Desenvolvimento local
 1. Instale Node.js 22 ou superior.
 2. Entre nesta pasta: `web`.
 3. Execute `npm install`.
 4. Execute `npm run dev`.
 
-## Segurança
-- O navegador usa somente a chave pública (publishable) do Supabase.
-- Nunca coloque uma chave `service_role` ou chave secreta no frontend.
-- Todas as tabelas públicas possuem Row Level Security.
-- Novas contas são criadas inicialmente com perfil de funcionário.
-- O painel só permite entrar a perfis ativos com função `admin`.
+## Dados
 
-## Publicação
-O workflow `.github/workflows/deploy-web.yml` compila e publica esta pasta no GitHub Pages.
+- O acesso usa a mesma conta administrativa do Cerealista Moreira.
+- Os dados iniciais foram lidos do arquivo ESTOQUE DEZEMBRO.xlsx e ficam na base Supabase, com acesso protegido por autenticação e RLS.
+- As alterações são sincronizadas com a base para que o mesmo painel abra em outros dispositivos.
+- O painel importa a planilha original de dezembro e arquivos Excel exportados por ele.
+- A exportação inclui as abas de movimentações, envase, entregas, saldos e produtos.
+
+O leitor de Excel é distribuído localmente no site como public/exceljs-community.min.js. A licença MIT está em public/exceljs-community.LICENSE.
