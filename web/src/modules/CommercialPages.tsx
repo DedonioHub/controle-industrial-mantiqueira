@@ -1,5 +1,8 @@
 import {pages} from './reportData'
-import {Grid,PrintReport} from './PrintReport'
+import {Printer} from 'lucide-react'
+import {createPortal,flushSync} from 'react-dom'
+import BrandLogo from '../BrandLogo'
+import './contract.css'
 import { useEffect, useMemo, useState } from 'react'
 import { Archive, ArrowRight, Building2, Check, ClipboardList, Edit3, Plus, RefreshCw, Save, Search, Trash2, UserRound, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -26,7 +29,7 @@ type FinishedStock = {product_id:string;quantity_bags:number}
 type OrderItem = {id:string;order_id:string;product_id:string;quantity_bags:number;unit_price:number;line_total?:number;commission_rate:number;products?:Product|null}
 type Installment = {id:string;order_id:string;installment_number:number;payment_method:string;due_date:string;amount:number;received_at:string|null;received_by:string|null}
 type Order = {
-  id:string;order_number:number;client_id:string;seller_id:string|null;order_date:string;expected_delivery_date:string|null;delivered_at?:string|null
+  id:string;contract_code:string;order_number:number;client_id:string;seller_id:string|null;order_date:string;expected_delivery_date:string|null;delivered_at?:string|null
   payment_method:string;payment_installments:number;first_due_date:string|null;payment_details:string;payment_mix:any[]
   status:string;notes:string;total_amount:number;created_at:string;updated_at:string
   items?:OrderItem[]
@@ -261,24 +264,53 @@ function OrderPrint({order,clients,sellers,products}:{order:Order;clients:Client
   const c=clients.find(r=>r.id===order.client_id)
   const seller=sellers.find(r=>r.id===order.seller_id)
   const join=(...fields:(string|undefined)[])=>fields.filter(Boolean).join(' · ')||'—'
-  return <PrintReport compact title={'Pedido #'+String(order.order_number).padStart(5,'0')} subtitle={dateLabel(order.order_date)+' · '+(statusColumns.find(r=>r.value===order.status)?.label||order.status)} build={()=><>
-    <h3>{c?.name} {c?.trade_name&&' · '+c.trade_name}</h3>
-    <p>CPF/CNPJ {c?.document||'—'} · Inscrição estadual {c?.state_registration||'—'}<br/>
-      {join(c?.street,c?.street_number,c?.complement,c?.district,c?.city,c?.state,c?.postal_code)}<br/>
-      Contato · {join(c?.contact_person,c?.phone,c?.whatsapp,c?.email)}</p>
-    <p>Vendedor · {join(seller?.full_name,seller?.phone)}<br/>
-      Entrega prevista · {dateLabel(order.expected_delivery_date)} {order.delivered_at&&' · Entregue em '+dateTimeLabel(order.delivered_at)}</p>
-    <Grid title="Itens do pedido" columns={['Produto','Peso / saco','Sacos','Preço unitário','Subtotal']} rows={(order.items||[]).map(r=>{
-      const p=products.find(item=>item.id===r.product_id)
-      return [join(p?.brand,p?.name),p?Number(p.bag_weight_kg).toLocaleString('pt-BR')+' kg':'—',r.quantity_bags,money(r.unit_price),money(r.line_total??r.quantity_bags*r.unit_price)]
-    })}/>
-    <h3>Total · {money(order.total_amount)}</h3>
-    <p>Pagamento · {paymentLabels[order.payment_method]||order.payment_method} · {order.installments?.length||order.payment_installments||1} parcela(s) · Primeiro vencimento {dateLabel(order.first_due_date)}</p>
-    {order.payment_mix?.map((r,i)=><p key={i}>{paymentLabels[r.method]||r.method} · {money(Number(r.amount))} · {r.installments} parcela(s)</p>)}
-    {!!order.installments?.length&&<Grid title="Parcelas" columns={['Nº','Forma','Vencimento','Recebimento','Valor']} rows={order.installments.map(r=>[r.installment_number,paymentLabels[r.payment_method]||r.payment_method,dateLabel(r.due_date),r.received_at?dateTimeLabel(r.received_at):'Em aberto',money(r.amount)])}/>}
-    {order.payment_details&&<p>Detalhes do pagamento · {order.payment_details}</p>}
-    {order.notes&&<p>Observações · {order.notes}</p>}
-  </>}/>
+  const code=order.contract_code
+  const [printing,setPrinting]=useState(false)
+  const print=async()=>{
+    const previous=document.title
+    try{
+      flushSync(()=>setPrinting(true))
+      const sheet=document.getElementById('mp-contract')!
+      await Promise.all(Array.from(sheet.querySelectorAll('img'),img=>img.decode()))
+      await document.fonts.ready
+      const box=sheet.querySelector<HTMLElement>('.contract-space')!
+      const contents=sheet.querySelectorAll<HTMLElement>('.contract-data')
+      const factor=Math.min(1,(box.clientHeight-4)/contents[0].scrollHeight)
+      if(factor<0.68)throw new Error('Conteúdo extenso demais para duas vias legíveis. Revise as observações ou divida os itens antes de imprimir.')
+      contents.forEach(el=>{el.style.transform='scaleY('+factor+')'})
+      document.title='Contrato de venda - '+code
+      window.print()
+    }catch(e){alert(e instanceof Error?e.message:'Falha ao imprimir contrato.')}
+    finally{setPrinting(false);document.title=previous}
+  }
+  const copy=<article className="contract-copy">
+    <header><BrandLogo/><div><strong>INDÚSTRIA NUTRIÇÃO ANIMAL MOREIRA LTDA</strong><br/>
+      CNPJ 57.650.209/0001-18 · IE 005014939.00-84<br/>
+      José Olímpio Pereira, 56 · Malvinas · Maria da Fé/MG · CEP 37517-000<br/>
+      (35) 99198-9915 · (35) 99969-3518 · mantiqueirapetfood@gmail.com</div>
+    </header>
+    <div className="contract-title"><strong>CONTRATO DE VENDA</strong><span>{dateLabel(order.order_date)}</span><b>{code}</b></div>
+    <div className="contract-space"><div className="contract-data">
+      <div><b>Comprador</b> {join(c?.name,c?.trade_name)} · CPF/CNPJ {c?.document||'—'} · IE {c?.state_registration||'—'}</div>
+      <div><b>Endereço</b> {join(c?.street,c?.street_number,c?.complement,c?.district,c?.city,c?.state,c?.postal_code)}</div>
+      <div><b>Contato</b> {join(c?.contact_person,c?.phone,c?.whatsapp,c?.email)}</div>
+      <div><b>Vendedor</b> {seller?.full_name||'—'} · Entrega prevista {dateLabel(order.expected_delivery_date)}</div>
+      <table><thead><tr><th>Produto</th><th>Kg/saco</th><th>Sacos</th><th>Unitário</th><th>Subtotal</th></tr></thead>
+      <tbody>{order.items?.map(r=>{
+        const p=products.find(item=>item.id===r.product_id)
+        return <tr key={r.id}><td>{join(p?.brand,p?.name)}</td><td>{p?Number(p.bag_weight_kg).toLocaleString('pt-BR'):'—'}</td><td>{r.quantity_bags}</td><td>{money(r.unit_price)}</td><td>{money(r.line_total??r.quantity_bags*r.unit_price)}</td></tr>
+      })}</tbody></table>
+      <div className="contract-total"><b>Pagamento · {paymentLabels[order.payment_method]||order.payment_method}</b><strong>Total {money(order.total_amount)}</strong></div>
+      {order.installments?.length?<div className="contract-pay">{order.installments.map(r=><span key={r.id}>{r.installment_number} · {order.payment_method==='misto'&&(paymentLabels[r.payment_method]||r.payment_method)+' '}{dateLabel(r.due_date)} · {money(r.amount)}</span>)}</div>:
+        <div>{order.payment_installments||1} parcela(s) · Primeiro vencimento {dateLabel(order.first_due_date)} {order.payment_mix?.map(r=>(paymentLabels[r.method]||r.method)+' '+money(r.amount)).join(' · ')}</div>}
+      {order.payment_details&&<div>{order.payment_details}</div>}
+      {order.notes&&<div>Observações · {order.notes}</div>}
+    </div></div>
+    <footer><div>Recebi os produtos discriminados acima em ____/____/________.</div>
+      <section><span>Nome e documento do recebedor</span><span>Assinatura do recebedor</span></section></footer>
+  </article>
+  return <><button type="button" disabled={!code||printing} className="small-action" aria-label={'Imprimir ou salvar contrato '+code} onClick={print}><Printer size={14}/> PDF</button>
+    {printing&&createPortal(<div id="mp-contract">{copy}{copy}</div>,document.body)}</>
 }
 
 function OrderCard({order,clients,sellers,products,onStatus,onEdit,onDelete,busy,draggable=true,onDragStart}:{order:Order;clients:Client[];sellers:Seller[];products:Product[];onStatus:(order:Order,status:string)=>void;onEdit:(order:Order)=>void;onDelete:(order:Order)=>void;busy:boolean;draggable?:boolean;onDragStart?:(id:string)=>void}) {
@@ -287,7 +319,7 @@ function OrderCard({order,clients,sellers,products,onStatus,onEdit,onDelete,busy
   const [nextStatus,setNextStatus]=useState(order.status)
   useEffect(()=>setNextStatus(order.status),[order.status])
   return <article className="order-card" draggable={draggable} onDragStart={()=>onDragStart?.(order.id)}>
-    <div className="order-card-top"><strong>#{String(order.order_number).padStart(5,'0')}</strong><span>{dateLabel(order.order_date)}</span></div>
+    <div className="order-card-top"><strong>{order.contract_code} · #{String(order.order_number).padStart(5,'0')}</strong><span>{dateLabel(order.order_date)}</span></div>
     <div className="order-card-customer"><strong>{client?.trade_name||client?.name||'Cliente'}</strong><small>{client?.city?client.city+' / '+client.state:client?.phone||''}</small></div>
     <div className="order-card-lines">{(order.items||[]).map(item=>{
       const product=products.find(row=>row.id===item.product_id)
@@ -422,11 +454,11 @@ export function OrdersPage() {
     if(order.status==='entregue')return false
     const client=clients.find(item=>item.id===order.client_id)
     const itemNames=(order.items||[]).map(row=>products.find(p=>p.id===row.product_id)?.name||'').join(' ')
-    const hay=[String(order.order_number),client?.name||'',client?.trade_name||'',itemNames].join(' ').toLowerCase()
+    const hay=[order.contract_code,String(order.order_number),client?.name||'',client?.trade_name||'',itemNames].join(' ').toLowerCase()
     return (!search||hay.includes(search.toLowerCase()))&&(!sellerFilter||order.seller_id===sellerFilter)&&(!fromDate||order.order_date>=fromDate)&&(!toDate||order.order_date<=toDate)
   })
   const deliveredOrders=orders.filter(order=>order.status==='entregue'&&(!search||(
-    [String(order.order_number),clients.find(item=>item.id===order.client_id)?.name||'',(order.items||[]).map(row=>products.find(p=>p.id===row.product_id)?.name||'').join(' ')].join(' ').toLowerCase().includes(search.toLowerCase())
+    [order.contract_code,String(order.order_number),clients.find(item=>item.id===order.client_id)?.name||'',(order.items||[]).map(row=>products.find(p=>p.id===row.product_id)?.name||'').join(' ')].join(' ').toLowerCase().includes(search.toLowerCase())
   ))&&(!sellerFilter||order.seller_id===sellerFilter)&&(!historyFrom||order.order_date>=historyFrom)&&(!historyTo||order.order_date<=historyTo))
   const totalActive=filteredOrders.reduce((sum,order)=>sum+Number(order.total_amount),0)
 
@@ -592,7 +624,15 @@ export function OrdersPage() {
       <div className="orders-toolbar">
         <div className="orders-view-tabs"><button type="button" className={view==='board'?'selected':''} onClick={()=>setView('board')}><ClipboardList size={14}/> Em andamento</button><button type="button" className={view==='history'?'selected':''} onClick={()=>setView('history')}><Archive size={14}/> Entregues / histórico</button></div>
         <FilterBar>
-          <div className="commercial-search"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar nº, cliente ou produto..."/></div>
+          <div className="commercial-search"><Search size={15}/><input value={search} onChange={e=>{
+            const value=e.target.value
+            const hit=orders.find(o=>o.contract_code===value.trim().toUpperCase())
+            setSearch(hit?hit.contract_code:value)
+            if(hit){
+              setView(hit.status==='entregue'?'history':'board')
+              setSellerFilter('');setFromDate('');setToDate('');setHistoryFrom('');setHistoryTo('')
+            }
+          }} placeholder="Código, nº, cliente ou produto..."/></div>
           <label>Vendedor<select value={sellerFilter} onChange={e=>setSellerFilter(e.target.value)}><option value="">Todos</option>{sellers.map(item=><option key={item.id} value={item.id}>{item.full_name}</option>)}</select></label>
           {view==='board'?<>
             <label>Pedidos de <input type="date" value={fromDate} onChange={e=>setFromDate(e.target.value)}/></label><label>Até <input type="date" value={toDate} onChange={e=>setToDate(e.target.value)}/></label>
@@ -619,7 +659,7 @@ export function OrdersPage() {
         </div>
       ):(
         <div className="table-scroll"><table className="module-table commercial-table"><thead><tr><th>Pedido</th><th>Data</th><th>Cliente</th><th>Vendedor</th><th>Produtos / unidades</th><th>Pagamento</th><th>Valor</th><th>Etapa</th><th>Data de entrega</th><th>Ações</th></tr></thead><tbody>
-          {deliveredOrders.map(order=><tr key={order.id}><td><strong>#{String(order.order_number).padStart(5,'0')}</strong></td><td>{dateLabel(order.order_date)}</td><td>{clients.find(item=>item.id===order.client_id)?.trade_name||clients.find(item=>item.id===order.client_id)?.name||'Cliente'}</td><td>{sellers.find(item=>item.id===order.seller_id)?.full_name||'—'}</td><td>{(order.items||[]).map(item=><div key={item.id}>{number(item.quantity_bags)} × {products.find(p=>p.id===item.product_id)?.name||'Produto'}</div>)}</td><td>{paymentLabels[order.payment_method]}</td><td>{money(order.total_amount)}</td><td><span className="table-status ok">Entregue</span></td><td>{order.delivered_at?dateTimeLabel(order.delivered_at):dateLabel(order.updated_at)}</td><td><div className="table-actions"><OrderPrint order={order} clients={clients} sellers={sellers} products={products}/><button className="small-action" type="button" onClick={()=>editOrder(order)}><Edit3 size={14}/> Editar</button><button className="icon-button danger-button" type="button" onClick={()=>void deleteOrder(order)} disabled={saving}><Trash2 size={14}/></button></div></td></tr>)}
+          {deliveredOrders.map(order=><tr key={order.id}><td><strong>{order.contract_code} · #{String(order.order_number).padStart(5,'0')}</strong></td><td>{dateLabel(order.order_date)}</td><td>{clients.find(item=>item.id===order.client_id)?.trade_name||clients.find(item=>item.id===order.client_id)?.name||'Cliente'}</td><td>{sellers.find(item=>item.id===order.seller_id)?.full_name||'—'}</td><td>{(order.items||[]).map(item=><div key={item.id}>{number(item.quantity_bags)} × {products.find(p=>p.id===item.product_id)?.name||'Produto'}</div>)}</td><td>{paymentLabels[order.payment_method]}</td><td>{money(order.total_amount)}</td><td><span className="table-status ok">Entregue</span></td><td>{order.delivered_at?dateTimeLabel(order.delivered_at):dateLabel(order.updated_at)}</td><td><div className="table-actions"><OrderPrint order={order} clients={clients} sellers={sellers} products={products}/><button className="small-action" type="button" onClick={()=>editOrder(order)}><Edit3 size={14}/> Editar</button><button className="icon-button danger-button" type="button" onClick={()=>void deleteOrder(order)} disabled={saving}><Trash2 size={14}/></button></div></td></tr>)}
           {deliveredOrders.length===0&&<tr><td colSpan={10}>Nenhum pedido entregue neste intervalo.</td></tr>}
         </tbody></table></div>
       )}

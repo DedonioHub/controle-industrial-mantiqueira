@@ -1,0 +1,27 @@
+#mp-contract{position:fixed;left:-300mm;top:0;width:210mm;background:white;color:#192b39;font:9pt/1.32 Arial,sans-serif;font-variant-numeric:tabular-nums;print-color-adjust:exact}
+#mp-contract .contract-copy{display:flex;flex-direction:column;height:148.4mm;padding:8mm 12mm;overflow-wrap:anywhere}
+#mp-contract .contract-copy:first-child{border-bottom:1px dashed #888}
+#mp-contract header{display:flex;align-items:center;gap:6mm;font-size:8.8pt}
+#mp-contract header strong{font-size:10.5pt}
+#mp-contract header img{width:43mm;height:24.2mm;border-radius:2mm}
+#mp-contract .contract-title,#mp-contract .contract-total,#mp-contract footer section{display:flex;justify-content:space-between;align-items:center}
+#mp-contract .contract-title{margin:2mm 0;padding:1mm 0;border-top:1pt solid #b18938;border-bottom:1pt solid #b18938}
+#mp-contract .contract-title strong{font-size:13pt;letter-spacing:1pt}
+#mp-contract .contract-title b{font-size:14pt;letter-spacing:2pt;color:#815d14}
+#mp-contract .contract-space{flex:1;min-height:0}
+#mp-contract .contract-data{transform-origin:top center}
+#mp-contract table{width:100%;border-collapse:collapse;margin:2mm 0;table-layout:fixed}
+#mp-contract td,#mp-contract th{color:#142635;text-align:right;border-bottom:1px solid #a3adb5;padding:1mm;font-size:9pt}
+#mp-contract th{background:#ede7d8}
+#mp-contract td:first-child,#mp-contract th:first-child{text-align:left;width:42%}
+#mp-contract .contract-total strong{font-size:12pt}
+#mp-contract .contract-pay{display:flex;flex-wrap:wrap;column-gap:4mm;font-size:8.5pt}
+#mp-contract footer{font-size:8.5pt}
+#mp-contract footer section{margin-top:9mm;text-align:center}
+#mp-contract footer span{width:47%;border-top:1px solid;padding-top:1mm}
+@media print{
+ @page agreement{size:A4 portrait;margin:0}
+ html:has(#mp-contract),body:has(#mp-contract){margin:0!important;padding:0!important;background:white!important;min-width:0;min-height:0;display:block;overflow:visible;height:auto;page:agreement}
+ body:has(#mp-contract)>:not(#mp-contract){display:none!important}
+ #mp-contract{position:static;page:agreement}
+}
