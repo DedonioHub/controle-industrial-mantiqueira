@@ -1,0 +1,17 @@
+.mp-access{padding:24px;color:var(--text)}
+.mp-access fieldset{border:none;margin:0;padding:0;min-width:0}
+.mp-access h2,.mp-access h3{margin:0 0 10px}
+.mp-access p,.mp-access small{font-size:12px;color:var(--muted);display:block;line-height:1.55}
+.mp-options,.mp-fields{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));margin:16px 0 24px}
+.mp-row,.mp-options button,.mp-options label{display:flex;align-items:center;gap:12px}
+.mp-row{justify-content:space-between;flex-wrap:wrap;margin:10px 0}
+.mp-options button,.mp-options label,.mp-fields input,.mp-fields select{background:#201f19;border:1px solid #514732;color:#f5ecda;border-radius:10px;padding:12px;text-align:left;font-size:14px}
+.mp-options button{padding:20px;font-weight:bold}
+.mp-options button:hover,.mp-options label:has(:checked){border-color:#d7ac44;background:#322b1b}
+.mp-options svg,.mp-options button small{color:#e1ba5a}
+.mp-options button small{font-size:10px;letter-spacing:1px;margin-bottom:6px}
+.mp-options button span{flex:1}
+.mp-options input{accent-color:#dcb248;width:16px;height:16px}
+.mp-fields label{display:grid;gap:6px;font-size:13px}
+.mp-fields input,.mp-fields select{width:100%;min-width:0}
+.sidebar-brand .brand-logo,.brand-lockup .brand-logo{border-radius:10px}

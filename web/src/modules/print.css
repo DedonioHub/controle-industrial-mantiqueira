@@ -11,8 +11,8 @@
  #mp-print,#mp-print table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
  #mp-print header,#mp-print footer{display:flex;align-items:center;justify-content:space-between}
  #mp-print header{border-bottom:2pt solid #bc913e;padding-bottom:9pt;margin-bottom:12pt;text-align:right}
- #mp-print header div{background:#142635;border-radius:5pt;padding:6pt 10pt}
- #mp-print header svg{display:block;width:105pt;height:55pt}
+ #mp-print header div{background:black;border-radius:5pt;padding:3pt}
+ #mp-print header img{display:block;width:105pt;height:55pt}
  #mp-print small{display:block;color:#586674;font-size:8.5pt}
  #mp-print header small{letter-spacing:2pt;color:#85601a;font-weight:bold}
  #mp-print h1{font-size:17pt;margin:3pt 0}

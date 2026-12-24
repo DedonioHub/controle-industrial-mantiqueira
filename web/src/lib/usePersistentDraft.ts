@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useCallback, useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
+export const DraftScope=createContext('')
 
 /**
  * Persists unfinished form data in this browser so it survives navigation
  * between application modules, refreshes, and other tabs on the same origin.
  */
 export function usePersistentDraft<T>(key: string, initialValue: T): [T, Dispatch<SetStateAction<T>>] {
-  const storageKey = 'mantiqueira-industrial:draft:' + key
+  const storageKey = 'mantiqueira-industrial:draft:' + useContext(DraftScope) + key
 
   const [value, setValue] = useState<T>(() => {
     if (typeof window === 'undefined') return initialValue

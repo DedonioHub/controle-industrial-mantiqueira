@@ -1,3 +1,6 @@
+import {useRef} from 'react'
+import {DraftScope} from './lib/usePersistentDraft'
+import {Home,Team} from './Access'
 import BrandLogo from './BrandLogo'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -52,8 +55,10 @@ const SellerDashboardPage = lazy(() => import('./modules/SellerDashboardPage'))
 type Profile = {
   id: string
   full_name: string
-  role: string
-  active: boolean
+  owner:boolean
+  job:string
+  tabs:string[]
+  shortcuts:string[]|null
 }
 
 type NavItem = {
@@ -97,6 +102,7 @@ type DashboardRecord = {
 }
 
 const navigation: NavItem[] = [
+  {label:'Visão geral',icon:LayoutDashboard,section:'GESTÃO'},
   { label: 'Painel da Produção', icon: LayoutDashboard, section: 'GESTÃO' },
   { label: 'Painel Financeiro', icon: CircleDollarSign, section: 'GESTÃO' },
   { label: 'Produção', icon: Factory, section: 'OPERAÇÃO' },
@@ -114,7 +120,7 @@ const navigation: NavItem[] = [
   { label: 'Contas', icon: Banknote, section: 'FINANCEIRO' },
   { label: 'DRE', icon: CircleDollarSign, section: 'FINANCEIRO' },
   { label: 'DFC', icon: FileText, section: 'FINANCEIRO' },
-  { label: 'Equipe', icon: Users, section: 'ADMINISTRAÇÃO' },
+  { label: 'Criar usuário', icon: Users, section: 'ADMINISTRAÇÃO' },
 ]
 
 const APP_URL = 'https://dedoniohub.github.io/controle-industrial-mantiqueira/'
@@ -223,36 +229,21 @@ function extruderAverage(rows: DashboardRecord[]) {
 
 function LoginScreen({ accessMessage }: { accessMessage?: string }) {
   const [email, setEmail] = useState('')
-  const [fullName, setFullName] = useState('')
   const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [resetSent, setResetSent] = useState(false)
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMessage('')
     setBusy(true)
     try {
-      if (mode === 'signup') {
-        const { error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {
-            data: { full_name: fullName.trim() },
-            emailRedirectTo: APP_URL,
-          },
-        })
-        if (error) throw error
-        setMessage('Cadastro criado. Confirme o e-mail enviado. Depois informe aqui o endereço usado para que eu libere seu acesso de administrador.')
-      } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
         })
         if (error) throw error
-      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Não foi possível concluir a solicitação.')
     } finally {
@@ -296,40 +287,29 @@ function LoginScreen({ accessMessage }: { accessMessage?: string }) {
       <section className="login-form-wrap">
         <div className="login-card">
           <div className="login-icon"><LockKeyhole size={22} /></div>
-          <span className="overline">{mode === 'login' ? 'ACESSO RESTRITO' : 'PRIMEIRO ACESSO'}</span>
-          <h2>{mode === 'login' ? 'Bem-vindo de volta' : 'Criar acesso da gestão'}</h2>
-          <p className="muted">{mode === 'login' ? 'Entre com sua conta de administrador.' : 'Cadastre seu e-mail e crie sua senha. A conta será liberada como administradora após a confirmação.'}</p>
+          <span className="overline">ACESSO RESTRITO</span>
+          <h2>Bem-vindo de volta</h2>
+          <p className="muted">Entre com seu e-mail e senha.</p>
           <form onSubmit={handleSubmit}>
-            {mode === 'signup' && (
-              <label className="form-label">
-                Nome completo
-                <span className="input-wrap"><Users size={17} /><input value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Seu nome" autoComplete="name" required /></span>
-              </label>
-            )}
             <label className="form-label">
               E-mail
               <span className="input-wrap"><Mail size={17} /><input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="seuemail@empresa.com.br" required /></span>
             </label>
             <label className="form-label">
               Senha
-              <span className="input-wrap"><LockKeyhole size={17} /><input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="No mínimo 8 caracteres" minLength={8} required /></span>
+              <span className="input-wrap"><LockKeyhole size={17} /><input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="No mínimo 8 caracteres" minLength={8} required /></span>
             </label>
             <button className="primary-button login-button" type="submit" disabled={busy}>
               {busy ? <RefreshCw className="spin" size={17} /> : <LockKeyhole size={17} />}
-              {busy ? 'Aguarde...' : mode === 'login' ? 'Entrar no sistema' : 'Criar minha conta'}
+              {busy ? 'Aguarde...' : 'Entrar no sistema'}
             </button>
           </form>
-          {mode === 'login' && (
             <button className="text-button" type="button" onClick={handleReset} disabled={busy || resetSent}>
               {resetSent ? 'Solicitação de recuperação enviada' : 'Esqueci minha senha'}
             </button>
-          )}
-          <button className="text-button mode-toggle" type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMessage(''); setResetSent(false) }} disabled={busy}>
-            {mode === 'login' ? 'Primeiro acesso? Criar conta da gestão' : 'Já tenho conta. Voltar para entrar'}
-          </button>
           {(message || accessMessage) && <div className="notice" role="status">{message || accessMessage}</div>}
           <div className="login-security"><ShieldCheck size={16} /> Acesso protegido e monitorado</div>
-          <p className="login-closed">Novas contas começam sem permissões administrativas. A liberação é feita pela gestão.</p>
+          <p className="login-closed">Solicite seu acesso à administração da Mantiqueira.</p>
         </div>
       </section>
     </main>
@@ -402,15 +382,22 @@ function App() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [checking, setChecking] = useState(true)
   const [accessMessage, setAccessMessage] = useState('')
-  const [activePage, setActivePage] = useState('Painel da Produção')
+  const [requested, setActivePage] = useState('Visão geral')
+  const accessible=navigation.filter(i=>i.label==='Visão geral'||profile?.owner||(i.label!=='Criar usuário'&&profile?.tabs.includes(i.label)))
+  const can=(label:string)=>accessible.some(i=>i.label===label)
+  const activePage=can(requested)?requested:'Visão geral'
+  const generation=useRef(0)
   const [selectedWeekStart, setSelectedWeekStart] = useState(() => localDateString(weekStartFor(new Date())))
   const [weeklyRows, setWeeklyRows] = useState<DashboardRecord[]>([])
   const [metricsLoading, setMetricsLoading] = useState(false)
   const [weeklyError, setWeeklyError] = useState('')
 
   const verifyProfile = useCallback(async (currentSession: Session | null) => {
+    const token=++generation.current
     if (!currentSession) {
       setSession(null)
+      setActivePage('Visão geral')
+      setWeeklyRows([])
       setProfile(null)
       setChecking(false)
       return
@@ -418,16 +405,10 @@ function App() {
 
     setSession(currentSession)
     setChecking(true)
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, full_name, role, active')
-      .eq('id', currentSession.user.id)
-      .single()
-
-    if (error || !data || !data.active || data.role !== 'admin') {
-      setAccessMessage(
-        'Esta conta ainda não foi liberada como administradora. Solicite a habilitação à administração da Mantiqueira.',
-      )
+    const {data,error}=await (supabase as any).rpc('mp_session')
+    if(token!==generation.current)return
+    if(error||!data||data.id!==currentSession.user.id){
+      setAccessMessage('Conta não liberada ou sessão inválida. Entre novamente ou fale com a administração.')
       await supabase.auth.signOut()
       setSession(null)
       setProfile(null)
@@ -442,11 +423,8 @@ function App() {
 
   useEffect(() => {
     let mounted = true
-    supabase.auth.getSession().then(({ data }) => {
-      if (mounted) void verifyProfile(data.session)
-    })
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (mounted) void verifyProfile(nextSession)
+      window.setTimeout(()=>{if(mounted)void verifyProfile(nextSession)},0)
     })
     return () => {
       mounted = false
@@ -454,8 +432,20 @@ function App() {
     }
   }, [verifyProfile])
 
+  useEffect(()=>{
+    if(!profile||profile.owner)return
+    const refresh=async()=>{
+      const {data,error}=await (supabase as any).rpc('mp_session')
+      if(error)return
+      if(!data){await supabase.auth.signOut();return}
+      if(data.id===profile.id&&JSON.stringify(profile)!==JSON.stringify(data))setProfile(data)
+    }
+    const timer=setInterval(refresh,60000)
+    window.addEventListener('focus',refresh)
+    return ()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}
+  },[profile])
   const loadWeeklyData = useCallback(async () => {
-    if (!profile) return
+    if (!profile||(!profile.owner&&!profile.tabs.includes('Painel da Produção'))) return
     setMetricsLoading(true)
     setWeeklyError('')
     try {
@@ -565,7 +555,7 @@ function App() {
     await supabase.auth.signOut()
     setSession(null)
     setProfile(null)
-    setActivePage('Painel da Produção')
+    setActivePage('Visão geral')
   }
 
   if (checking) {
@@ -593,7 +583,8 @@ function App() {
     'Fornecedores': 'Cadastre e consulte fornecedores vinculados às despesas e contas da empresa.',
     'Plano de contas': 'Organize as classificações que alimentam os grupos da DRE.',
     'Contas': 'Cadastre despesas e receitas, acompanhe vencimentos e registre baixas.',
-    'Equipe': 'A administração e as permissões dos funcionários serão configuradas aqui.',
+    'Criar usuário':'Gerencie as contas e permissões de cada colaborador.',
+    'Visão geral':'Escolha as áreas que deseja acessar rapidamente.',
   }
   const pageDescription = pageDescriptions[activePage] || 'Módulo do sistema.'
 
@@ -606,16 +597,15 @@ function App() {
         <div className="sidebar-brand"><BrandLogo compact /></div>
         <div className="workspace-label">PAINEL DA EMPRESA</div>
         <nav className="navigation">
-          {['GESTÃO', 'OPERAÇÃO', 'CADASTROS', 'COMERCIAL', 'FINANCEIRO', 'ADMINISTRAÇÃO'].map((section) => (
+          {Array.from(new Set(accessible.map(i=>i.section))).map((section) => (
             <div className="nav-section" key={section}>
               <span className="nav-heading">{section}</span>
-              {navigation.filter((item) => item.section === section).map((item) => {
+              {accessible.filter((item) => item.section === section).map((item) => {
                 const Icon = item.icon
                 return (
                   <button key={item.label} type="button" className={`nav-link ${activePage === item.label ? 'active' : ''}`} onClick={() => setActivePage(item.label)}>
                     <Icon size={18} strokeWidth={1.8} />
                     <span>{item.label}</span>
-                    {['Equipe'].includes(item.label) && <span className="nav-soon">EM BREVE</span>}
                   </button>
                 )
               })}
@@ -633,10 +623,10 @@ function App() {
           <div className="breadcrumb"><span>Início</span><span className="breadcrumb-divider">/</span><strong>{activePage}</strong></div>
           <div className="topbar-actions">
             <div className="connection-state"><span className="status-dot" /> Banco conectado</div>
-            <NotificationsBell onNavigate={setActivePage} />
+            {profile.owner&&<NotificationsBell onNavigate={setActivePage} />}
             <div className="user-menu">
               <div className="avatar">{initials}</div>
-              <div className="user-details"><strong>{profile.full_name || 'Administrador'}</strong><span>Administrador</span></div>
+              <div className="user-details"><strong>{profile.full_name}</strong><span>{profile.job}</span></div>
               <ChevronDown size={15} />
             </div>
             <button className="icon-button logout-button" type="button" onClick={handleLogout} aria-label="Sair"><LogOut size={18} /></button>
@@ -658,7 +648,12 @@ function App() {
           </div>
 
           <Suspense fallback={<div className="module-empty">Carregando módulo...</div>}>
-          {activePage === 'Painel da Produção' ? (
+          <DraftScope.Provider value={profile.owner?'':profile.id+':'} key={profile.id}>
+          {activePage==='Visão geral'?(
+            <Home items={accessible.slice(1)} saved={profile.shortcuts} navigate={setActivePage} onSave={shortcuts=>setProfile({...profile,shortcuts})}/>
+          ):activePage==='Criar usuário'&&profile.owner?(
+            <Team items={navigation.filter(i=>i.section!=='ADMINISTRAÇÃO'&&i.label!=='Visão geral')}/>
+          ):activePage === 'Painel da Produção' ? (
             <>
               <section className="metric-grid dashboard-metrics">
                 <article className="metric-card">
@@ -745,14 +740,14 @@ function App() {
                 <article className="content-card quick-card">
                   <div className="card-heading"><div><span className="overline">ACESSO RÁPIDO</span><h2>Áreas do sistema</h2></div><ArrowUpRight size={19} /></div>
                   <div className="quick-list">
-                    <button type="button" onClick={() => setActivePage('Produção')}><span className="quick-icon green"><Factory size={17} /></span><span><strong>Produção</strong><small>Lançamentos e histórico</small></span><ArrowUpRight size={16} /></button>
-                    <button type="button" onClick={() => setActivePage('Estoque')}><span className="quick-icon blue"><Boxes size={17} /></span><span><strong>Estoque</strong><small>Saldos e movimentações</small></span><ArrowUpRight size={16} /></button>
-                    <button type="button" onClick={() => setActivePage('Produtos e fórmulas')}><span className="quick-icon amber"><Package size={17} /></span><span><strong>Produtos e fórmulas</strong><small>Cadastro e composição</small></span><ArrowUpRight size={16} /></button>
+                    {can('Produção')&&<button type="button" onClick={() => setActivePage('Produção')}><span className="quick-icon green"><Factory size={17} /></span><span><strong>Produção</strong><small>Lançamentos e histórico</small></span><ArrowUpRight size={16} /></button>}
+                    {can('Estoque')&&<button type="button" onClick={() => setActivePage('Estoque')}><span className="quick-icon blue"><Boxes size={17} /></span><span><strong>Estoque</strong><small>Saldos e movimentações</small></span><ArrowUpRight size={16} /></button>}
+                    {can('Produtos e fórmulas')&&<button type="button" onClick={() => setActivePage('Produtos e fórmulas')}><span className="quick-icon amber"><Package size={17} /></span><span><strong>Produtos e fórmulas</strong><small>Cadastro e composição</small></span><ArrowUpRight size={16} /></button>}
                   </div>
                 </article>
               </section>
 
-              <StockPanel showActions={false} />
+              {can('Estoque')&&<StockPanel showActions={false} />}
 
               {metricsLoading && <div className="refresh-note"><RefreshCw className="spin" size={14} /> Atualizando indicadores...</div>}
             </>
@@ -797,6 +792,7 @@ function App() {
               <button type="button" className="secondary-button" onClick={() => setActivePage('Painel da Produção')}>Voltar ao Painel da Produção</button>
             </section>
           )}
+          </DraftScope.Provider>
           </Suspense>
 
           <footer className="page-footer"><span>© {new Date().getFullYear()} Mantiqueira Pet</span><span>Gestão industrial integrada</span></footer>

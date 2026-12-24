@@ -29,6 +29,7 @@ export function PrintReport({title,subtitle,build,disabled,compact}:Props){
       </header></td></tr></thead><tbody><tr><td>{content}</td></tr></tbody>
       <tfoot><tr><td><footer>Mantiqueira Pet · Maria da Fé, MG <span>Emitido em {now}</span></footer></td></tr></tfoot></table>))
       document.title=('Mantiqueira Pet - '+title+' - '+subtitle).replace(/[\\/:*?"<>|]/g,'-')
+      await Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>("#mp-print img"),image=>image.decode()))
       window.print()
     }catch(e){window.alert('Falha ao preparar o relatório. '+(e instanceof Error?e.message:'Verifique a conexão e tente novamente.'))}
     finally{document.title=previous;setPage(null);setBusy(false)}
