@@ -1,3 +1,5 @@
+import {pages,related} from './reportData'
+import {PrintReport,Grid,period} from './PrintReport'
 import { useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, ChevronDown, CircleDollarSign, RefreshCw, Repeat2, Trophy, Users } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -121,7 +123,7 @@ export function BillingPage() {
 
   return <div className="sales-stack">
     <section className="content-card sales-card">
-      <div className="sales-page-heading"><div><span className="overline">CONTAS A RECEBER</span><h2>Faturamento</h2><p>Controle os recebimentos das parcelas de pedidos já entregues.</p></div><button type="button" className="secondary-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15} className={loading?'spin':''}/> Atualizar</button></div>
+      <div className="sales-page-heading"><div><span className="overline">CONTAS A RECEBER</span><h2>Recebimentos</h2><p>Controle os recebimentos das parcelas de pedidos já entregues.</p></div><button type="button" className="secondary-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15} className={loading?'spin':''}/> Atualizar</button></div>
       <div className="billing-kpis">
         <div><span>Em aberto</span><strong>{money(openAmount)}</strong></div>
         <div><span>Recebido</span><strong>{money(paidAmount)}</strong></div>
@@ -209,20 +211,20 @@ export function SalesSummaryPage() {
     if(!appliedFrom||!appliedTo||appliedFrom>appliedTo){setMessage('Informe um período válido.');return}
     setLoading(true);setMessage('')
     const fromTs=timestampOnDate(appliedFrom)
-    const toTs=new Date(appliedTo+'T23:59:59-03:00').toISOString()
-    const historyResult=await db.from('commercial_order_status_history').select('order_id,changed_at')
-      .eq('new_status','entregue').gte('changed_at',fromTs).lte('changed_at',toTs).order('changed_at')
+    const toTs=new Date(appliedTo+'T23:59:59.999-03:00').toISOString()
+    const historyResult=await pages(db.from('commercial_order_status_history').select('order_id,changed_at')
+      .eq('new_status','entregue').gte('changed_at',fromTs).lte('changed_at',toTs).order('changed_at'))
     if(historyResult.error){setMessage(historyResult.error.message);setLoading(false);return}
     const dateByOrder=new Map<string,string>()
-    for(const row of historyResult.data||[])dateByOrder.set(row.order_id,row.changed_at)
+    for(const row of historyResult.data||[])dateByOrder.set(row.order_id,new Date(row.changed_at).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}))
     const ids=[...dateByOrder.keys()]
     if(!ids.length){setOrders([]);setItems([]);setInstallments([]);setClients([]);setSellers([]);setLoading(false);return}
     const [orderResult,itemResult,clientResult,sellerResult,installmentResult]=await Promise.all([
-      db.from('commercial_orders').select('id,order_number,client_id,seller_id,order_date,total_amount,payment_method,status').in('id',ids).eq('status','entregue'),
-      db.from('commercial_order_items').select('order_id,product_id,quantity_bags,unit_price,line_total,commission_rate').in('order_id',ids),
-      db.from('clients').select('id,name,trade_name'),
-      db.from('sellers').select('id,full_name'),
-      db.from('commercial_order_installments').select('id,order_id,installment_number,due_date,amount,received_at,received_by,schedule_estimated').in('order_id',ids),
+      related(ids,batch=>db.from('commercial_orders').select('id,order_number,client_id,seller_id,order_date,total_amount,payment_method,status').in('id',batch).eq('status','entregue')),
+      related(ids,batch=>db.from('commercial_order_items').select('order_id,product_id,quantity_bags,unit_price,line_total,commission_rate').in('order_id',batch)),
+      pages(db.from('clients').select('id,name,trade_name')),
+      pages(db.from('sellers').select('id,full_name')),
+      related(ids,batch=>db.from('commercial_order_installments').select('id,order_id,installment_number,due_date,amount,received_at,received_by,schedule_estimated').in('order_id',batch)),
     ])
     const error=orderResult.error||itemResult.error||clientResult.error||sellerResult.error||installmentResult.error
     if(error){setMessage(error.message);setLoading(false);return}
@@ -297,6 +299,12 @@ export function SalesSummaryPage() {
   return <div className="sales-stack">
     <section className="content-card sales-card">
       <div className="sales-page-heading"><div><span className="overline">GESTÃO COMERCIAL</span><h2>Resumo de vendas</h2><p>Indicadores calculados somente sobre pedidos efetivamente entregues.</p></div><ReportDateRange from={fromDate} to={toDate} onFrom={setFromDate} onTo={setToDate} onApply={()=>{setAppliedFrom(fromDate);setAppliedTo(toDate)}} loading={loading}/></div>
+      <PrintReport title="Resumo de vendas" subtitle={period(appliedFrom,appliedTo)} disabled={loading||!!message||fromDate!==appliedFrom||toDate!==appliedTo} build={()=><>
+        <Grid title="Pedidos entregues" columns={['Pedidos','Vendas','Ticket médio','Clientes recorrentes','Recompras']} rows={[[orders.length,money(totalRevenue),money(ticket),repeatClients.length,repeatOrders+' · '+number(repeatRate,1)+'%']]}/>
+        <Grid title="Desempenho por vendedor" columns={['Vendedor','Pedidos','Vendas','Comissão','Liberada','Pendente']} rows={bySeller.map(r=>[sellerMap.get(r.seller_id||'')?.full_name||'Sem vendedor',r.order_count,money(r.revenue),money(r.commission),money(r.commissionReleased),money(r.commissionPending)])}/>
+        <Grid title="Clientes por volume de vendas" columns={['Cliente','Pedidos','Última entrega','Vendas']} rows={byClient.map(r=>[clientMap.get(r.client_id)?.trade_name||clientMap.get(r.client_id)?.name,r.order_count,dateLabel(r.last_date),money(r.revenue)])}/>
+        <Grid title="Evolução das vendas" columns={['Período','Valor']} rows={salesPoints.map(r=>[r.label,money(r.value)])}/>
+      </>}/>
     </section>
     <section className="metric-grid sales-metrics">
       <article className="metric-card"><div className="metric-heading"><span>Vendas entregues</span><CircleDollarSign size={17}/></div><div className="metric-value">{money(totalRevenue)}</div><div className="metric-foot">{orders.length} pedidos</div></article>

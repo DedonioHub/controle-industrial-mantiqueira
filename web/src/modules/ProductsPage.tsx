@@ -1,3 +1,5 @@
+import {PrintReport,Grid,fmt} from './PrintReport'
+import {reportDb,records} from './reportData'
 import { useEffect, useState } from 'react'
 import { Archive, Edit3, Package, Plus, RefreshCw, Save, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -247,6 +249,15 @@ export default function ProductsPage({userId}:{userId:string}) {
               <td>{(formulas[product.id] || []).length} ingredientes · {(packagingByProduct[product.id]||[]).length} embalagens</td>
               <td><span className={product.active ? 'table-status ok' : 'table-status'}>{product.active ? 'Ativo' : 'Arquivado'}</span></td>
               <td><div className="table-actions">
+                <PrintReport compact title="Ficha de formulação" subtitle={product.brand+' · '+product.name+' · '+fmt(product.bag_weight_kg)+' kg'} build={async()=>{
+                  const [lines,packs]=await Promise.all([
+                    records(reportDb.from('product_formula_items').select('quantity_kg,raw_materials(name)').eq('product_id',product.id),'raw_material_id'),
+                    records(reportDb.from('product_packaging_items').select('quantity_per_bag,raw_materials(name)').eq('product_id',product.id),'raw_material_id')
+                  ])
+                  const total=lines.reduce((s,r)=>s+Number(r.quantity_kg),0)
+                  return <><Grid title={'Composição atual · '+fmt(total)+' kg por lote'} columns={['Ingrediente','Peso (kg)','Participação']} rows={lines.map(r=>[r.raw_materials?.name,fmt(r.quantity_kg),total?fmt(r.quantity_kg*100/total)+'%':'—'])}/>
+                    <Grid title="Embalagens" columns={['Material','Unidades por saco']} rows={packs.map(r=>[r.raw_materials?.name,fmt(r.quantity_per_bag)])}/></>
+                }}/>
                 <button type="button" className="small-action" onClick={() => editProduct(product)}><Edit3 size={14} /> {product.active ? 'Editar' : 'Editar / reativar'}</button>
                 {product.active && <button type="button" className="small-action danger-text" onClick={() => void removeProduct(product)} disabled={saving}><Trash2 size={14} /> Excluir</button>}
               </div></td>

@@ -1,3 +1,5 @@
+import {PrintReport,period} from './PrintReport'
+import {pages,related} from './reportData'
 import { useEffect, useMemo, useState } from 'react'
 import { Archive, ArrowDownCircle, Building2, Check, CircleDollarSign, Edit3, FileText, Plus, RefreshCw, Save, Search, Trash2, TrendingDown, TrendingUp, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -76,22 +78,22 @@ export function FinancePage(){
     if(!appliedFrom||!appliedTo||appliedFrom>appliedTo){setMessage('Informe um período válido.');return}
     setLoading(true);setMessage('')
     const fromTs=new Date(appliedFrom+'T00:00:00-03:00').toISOString()
-    const toTs=new Date(appliedTo+'T23:59:59-03:00').toISOString()
+    const toTs=new Date(appliedTo+'T23:59:59.999-03:00').toISOString()
     const [accountResult,entryResult,invoiceHistoryResult,deliveredHistoryResult,costResult,lossResult]=await Promise.all([
-      db.from('chart_accounts').select('*').eq('active',true).order('code'),
-      db.from('financial_entries').select('*,chart_accounts(*),financial_suppliers(*)').eq('active',true)
-        .gte('competence_date',appliedFrom).lte('competence_date',appliedTo).order('competence_date'),
-      db.from('commercial_order_status_history').select('order_id,changed_at')
-        .eq('new_status','faturado').order('changed_at'),
-      db.from('commercial_order_status_history').select('order_id,changed_at')
-        .eq('new_status','entregue').gte('changed_at',fromTs).lte('changed_at',toTs).order('changed_at'),
-      db.from('finished_goods_movements')
+      pages(db.from('chart_accounts').select('*').eq('active',true).order('code')),
+      pages(db.from('financial_entries').select('*,chart_accounts(*),financial_suppliers(*)').eq('active',true)
+        .gte('competence_date',appliedFrom).lte('competence_date',appliedTo).order('competence_date')),
+      pages(db.from('commercial_order_status_history').select('order_id,changed_at')
+        .eq('new_status','faturado').order('changed_at')),
+      pages(db.from('commercial_order_status_history').select('order_id,changed_at')
+        .eq('new_status','entregue').gte('changed_at',fromTs).lte('changed_at',toTs).order('changed_at')),
+      pages(db.from('finished_goods_movements')
         .select('movement_date,cpv_301,cpv_302,cpv_303,cpv_304,cpv_305')
-        .eq('movement_type','order_out').gte('movement_date',appliedFrom).lte('movement_date',appliedTo),
-      db.from('stock_movements')
+        .eq('movement_type','order_out').gte('movement_date',appliedFrom).lte('movement_date',appliedTo)),
+      pages(db.from('stock_movements')
         .select('quantity_kg,unit_cost,raw_materials(cpv_account_code)')
         .eq('movement_type','exit').is('production_id',null)
-        .gte('movement_date',appliedFrom).lte('movement_date',appliedTo),
+        .gte('movement_date',appliedFrom).lte('movement_date',appliedTo)),
     ])
     const error=accountResult.error||entryResult.error||invoiceHistoryResult.error||deliveredHistoryResult.error||costResult.error||lossResult.error
     if(error){setMessage(error.message);setLoading(false);return}
@@ -102,7 +104,7 @@ export function FinancePage(){
     const allInvoicedOrderIds=new Set<string>()
     for(const row of invoiceHistoryResult.data||[]){
       allInvoicedOrderIds.add(row.order_id)
-      if(String(row.changed_at).slice(0,10)>=appliedFrom&&String(row.changed_at).slice(0,10)<=appliedTo){
+      if(Date.parse(row.changed_at)>=Date.parse(fromTs)&&Date.parse(row.changed_at)<=Date.parse(toTs)){
         invoiceDates.set(row.order_id,row.changed_at)
       }
     }
@@ -115,9 +117,9 @@ export function FinancePage(){
     const ids=[...invoiceDates.keys()]
     let orders:DreOrder[]=[]
     if(ids.length){
-      const result=await db.from('commercial_orders')
+      const result=await related(ids,batch=>db.from('commercial_orders')
         .select('id,total_amount,payment_method,payment_mix')
-        .in('id',ids).in('status',['faturado','a_caminho','entregue'])
+        .in('id',batch).in('status',['faturado','a_caminho','entregue']))
       if(result.error){setMessage(result.error.message);setLoading(false);return}
       orders=(result.data||[]) as DreOrder[]
     }
@@ -233,21 +235,7 @@ export function FinancePage(){
     return <div className="dre-total-row subtotal" key={label}><span>{label}{extra&&<small>{extra}</small>}</span><strong>{money(value)}</strong></div>
   }
 
-  return <div className="finance-module-stack">
-    <section className="content-card finance-dre-header">
-      <FinancePageTitle overline="DEMONSTRAÇÃO DO RESULTADO" title="DRE — Demonstrativo de Resultado" description="Resultado mensal por competência, com geração de caixa apresentada separadamente." icon={<CircleDollarSign size={22}/>}/>
-      <div className="finance-header-controls">
-        <DateFilter from={from} to={to} setFrom={setFrom} setTo={setTo}/>
-        <button type="button" className="primary-button" disabled={loading||!from||!to||from>to} onClick={()=>{setAppliedFrom(from);setAppliedTo(to)}}>Aplicar período</button>
-        <button type="button" className="secondary-button" disabled={loading} onClick={()=>void load()}><RefreshCw size={14} className={loading?'spin':''}/> Atualizar</button>
-      </div>
-      <div className="dre-period-caption">Período: {dateLabel(appliedFrom)} a {dateLabel(appliedTo)} · {data.orderCount} pedido(s) faturado(s)</div>
-      <p className="finance-draft-note">O período e os rascunhos desta tela são mantidos automaticamente ao trocar de aba.</p>
-    </section>
-
-    {loading?<div className="module-empty">Calculando DRE...</div>:(
-      <section className="content-card dre-statement">
-        <div className="dre-statement-title"><div><span className="overline">MANTIQUEIRA PET</span><h3>Demonstrativo do Resultado do Exercício</h3><p>Valores em reais · Regime por competência</p></div><strong>{dateLabel(appliedFrom)} — {dateLabel(appliedTo)}</strong></div>
+  const statement=<>
         <div className="dre-lines">
           <section className="dre-custom-section">
             <div className="dre-custom-heading"><span>(+) RECEITA BRUTA DE VENDAS</span><small>1.01 + 1.02 + 1.03</small><strong>{money(receitaBruta)}</strong></div>
@@ -322,6 +310,24 @@ export function FinancePage(){
           <div className="dre-result-final cash-generation-final"><span>(=) GERAÇÃO DE CAIXA FINAL DO MÊS</span><strong>{money(geracaoCaixa)}</strong></div>
         </div>
         <div className="dre-footnote">As vendas 1.01 (à vista) e 1.02 (a prazo) são apuradas automaticamente na data do faturamento do pedido; não lance essas vendas novamente em Contas. A compra de matéria-prima, aditivos e embalagens permanece no estoque e não vira despesa imediata. O CPV é reconhecido na DRE quando o produto acabado sai do estoque por faturamento, usando o custo médio dos consumos registrados na produção. Fretes de compra devem ser incorporados ao custo médio do estoque. Impostos, devoluções, despesas operacionais, resultado financeiro, receitas/despesas não operacionais, financiamentos e investimentos continuam sendo lançados pelo Plano de Contas.</div>
+  </>
+  return <div className="finance-module-stack">
+    <section className="content-card finance-dre-header">
+      <FinancePageTitle overline="DEMONSTRAÇÃO DO RESULTADO" title="DRE — Demonstrativo de Resultado" description="Resultado mensal por competência, com geração de caixa apresentada separadamente." icon={<CircleDollarSign size={22}/>}/>
+      <div className="finance-header-controls">
+        <PrintReport title="DRE · Resultado do exercício" subtitle={period(appliedFrom,appliedTo)} disabled={loading||!!message||from!==appliedFrom||to!==appliedTo} build={()=><><p>Regime de competência · {data.orderCount} pedido(s) faturado(s)</p>{statement}</>}/>
+        <DateFilter from={from} to={to} setFrom={setFrom} setTo={setTo}/>
+        <button type="button" className="primary-button" disabled={loading||!from||!to||from>to} onClick={()=>{setAppliedFrom(from);setAppliedTo(to)}}>Aplicar período</button>
+        <button type="button" className="secondary-button" disabled={loading} onClick={()=>void load()}><RefreshCw size={14} className={loading?'spin':''}/> Atualizar</button>
+      </div>
+      <div className="dre-period-caption">Período: {dateLabel(appliedFrom)} a {dateLabel(appliedTo)} · {data.orderCount} pedido(s) faturado(s)</div>
+      <p className="finance-draft-note">O período e os rascunhos desta tela são mantidos automaticamente ao trocar de aba.</p>
+    </section>
+
+    {loading?<div className="module-empty">Calculando DRE...</div>:(
+      <section className="content-card dre-statement">
+        <div className="dre-statement-title"><div><span className="overline">MANTIQUEIRA PET</span><h3>Demonstrativo do Resultado do Exercício</h3><p>Valores em reais · Regime por competência</p></div><strong>{dateLabel(appliedFrom)} — {dateLabel(appliedTo)}</strong></div>
+        {statement}
         {message&&<div className="notice">{message}</div>}
       </section>
     )}

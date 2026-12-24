@@ -1,3 +1,5 @@
+import {pages} from './reportData'
+import {Grid,PrintReport} from './PrintReport'
 import { useEffect, useMemo, useState } from 'react'
 import { Archive, ArrowRight, Building2, Check, ClipboardList, Edit3, Plus, RefreshCw, Save, Search, Trash2, UserRound, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -255,6 +257,30 @@ function addDaysISO(value:string,days:number){const d=new Date(value+'T12:00:00'
 function makeDueDates(count:number,first:string,interval:number){return Array.from({length:Math.max(1,Math.min(60,count||1))},(_,index)=>addDaysISO(first||isoToday(),index*Math.max(1,interval||30)))}
 function moneyRound(value:number){return Math.round((value+Number.EPSILON)*100)/100}
 function splitInstallments(total:number,count:number){const base=moneyRound(total/Math.max(1,count));return Array.from({length:Math.max(1,count)},(_,index)=>index===count-1?moneyRound(total-base*(count-1)):base)}
+function OrderPrint({order,clients,sellers,products}:{order:Order;clients:Client[];sellers:Seller[];products:Product[]}){
+  const c=clients.find(r=>r.id===order.client_id)
+  const seller=sellers.find(r=>r.id===order.seller_id)
+  const join=(...fields:(string|undefined)[])=>fields.filter(Boolean).join(' · ')||'—'
+  return <PrintReport compact title={'Pedido #'+String(order.order_number).padStart(5,'0')} subtitle={dateLabel(order.order_date)+' · '+(statusColumns.find(r=>r.value===order.status)?.label||order.status)} build={()=><>
+    <h3>{c?.name} {c?.trade_name&&' · '+c.trade_name}</h3>
+    <p>CPF/CNPJ {c?.document||'—'} · Inscrição estadual {c?.state_registration||'—'}<br/>
+      {join(c?.street,c?.street_number,c?.complement,c?.district,c?.city,c?.state,c?.postal_code)}<br/>
+      Contato · {join(c?.contact_person,c?.phone,c?.whatsapp,c?.email)}</p>
+    <p>Vendedor · {join(seller?.full_name,seller?.phone)}<br/>
+      Entrega prevista · {dateLabel(order.expected_delivery_date)} {order.delivered_at&&' · Entregue em '+dateTimeLabel(order.delivered_at)}</p>
+    <Grid title="Itens do pedido" columns={['Produto','Peso / saco','Sacos','Preço unitário','Subtotal']} rows={(order.items||[]).map(r=>{
+      const p=products.find(item=>item.id===r.product_id)
+      return [join(p?.brand,p?.name),p?Number(p.bag_weight_kg).toLocaleString('pt-BR')+' kg':'—',r.quantity_bags,money(r.unit_price),money(r.line_total??r.quantity_bags*r.unit_price)]
+    })}/>
+    <h3>Total · {money(order.total_amount)}</h3>
+    <p>Pagamento · {paymentLabels[order.payment_method]||order.payment_method} · {order.installments?.length||order.payment_installments||1} parcela(s) · Primeiro vencimento {dateLabel(order.first_due_date)}</p>
+    {order.payment_mix?.map((r,i)=><p key={i}>{paymentLabels[r.method]||r.method} · {money(Number(r.amount))} · {r.installments} parcela(s)</p>)}
+    {!!order.installments?.length&&<Grid title="Parcelas" columns={['Nº','Forma','Vencimento','Recebimento','Valor']} rows={order.installments.map(r=>[r.installment_number,paymentLabels[r.payment_method]||r.payment_method,dateLabel(r.due_date),r.received_at?dateTimeLabel(r.received_at):'Em aberto',money(r.amount)])}/>}
+    {order.payment_details&&<p>Detalhes do pagamento · {order.payment_details}</p>}
+    {order.notes&&<p>Observações · {order.notes}</p>}
+  </>}/>
+}
+
 function OrderCard({order,clients,sellers,products,onStatus,onEdit,onDelete,busy,draggable=true,onDragStart}:{order:Order;clients:Client[];sellers:Seller[];products:Product[];onStatus:(order:Order,status:string)=>void;onEdit:(order:Order)=>void;onDelete:(order:Order)=>void;busy:boolean;draggable?:boolean;onDragStart?:(id:string)=>void}) {
   const client=clients.find(item=>item.id===order.client_id)
   const seller=sellers.find(item=>item.id===order.seller_id)
@@ -268,7 +294,7 @@ function OrderCard({order,clients,sellers,products,onStatus,onEdit,onDelete,busy
       return <div key={item.id}><span>{number(item.quantity_bags)} × {product?.name||'Produto'}</span><b>{money(Number(item.line_total??item.quantity_bags*item.unit_price))}</b></div>
     })}</div>
     <div className="order-card-meta"><span><UserRound size={12}/> {seller?.full_name||'Sem vendedor'}</span><span>{paymentLabels[order.payment_method]||order.payment_method}</span></div>
-    <div className="order-card-bottom"><strong>{money(Number(order.total_amount))}</strong><div className="table-actions"><button type="button" className="small-action" onClick={()=>onEdit(order)}><Edit3 size={13}/> Editar</button><button type="button" className="icon-button danger-button" onClick={()=>onDelete(order)} disabled={busy} title="Excluir pedido"><Trash2 size={14}/></button></div></div>
+    <div className="order-card-bottom"><strong>{money(Number(order.total_amount))}</strong><div className="table-actions"><OrderPrint order={order} clients={clients} sellers={sellers} products={products}/><button type="button" className="small-action" onClick={()=>onEdit(order)}><Edit3 size={13}/> Editar</button><button type="button" className="icon-button danger-button" onClick={()=>onDelete(order)} disabled={busy} title="Excluir pedido"><Trash2 size={14}/></button></div></div>
     <div className="order-card-advance">
       <select value={nextStatus} onChange={e=>setNextStatus(e.target.value)} aria-label="Etapa do pedido">
         {statusColumns.map(status=><option key={status.value} value={status.value}>{status.label}</option>)}
@@ -317,14 +343,14 @@ export function OrdersPage() {
   async function load() {
     setLoading(true)
     const [orderResult,clientResult,sellerResult,productResult,stockResult,itemResult,statusHistoryResult,installmentResult]=await Promise.all([
-      db.from('commercial_orders').select('*').order('order_date',{ascending:false}).order('created_at',{ascending:false}).limit(500),
-      db.from('clients').select('*').order('name'),
-      db.from('sellers').select('*').order('full_name'),
-      db.from('products').select('*').order('name'),
-      db.from('finished_goods_stock').select('product_id,quantity_bags'),
-      db.from('commercial_order_items').select('*'),
-      db.from('commercial_order_status_history').select('order_id,new_status,changed_at').eq('new_status','entregue'),
-      db.from('commercial_order_installments').select('*').order('installment_number'),
+      pages(db.from('commercial_orders').select('*').order('order_date',{ascending:false}).order('created_at',{ascending:false})),
+      pages(db.from('clients').select('*').order('name')),
+      pages(db.from('sellers').select('*').order('full_name')),
+      pages(db.from('products').select('*').order('name')),
+      pages(db.from('finished_goods_stock').select('product_id,quantity_bags'),'product_id'),
+      pages(db.from('commercial_order_items').select('*')),
+      pages(db.from('commercial_order_status_history').select('order_id,new_status,changed_at').eq('new_status','entregue')),
+      pages(db.from('commercial_order_installments').select('*').order('installment_number')),
     ])
     const error=orderResult.error||clientResult.error||sellerResult.error||productResult.error||stockResult.error||itemResult.error||statusHistoryResult.error||installmentResult.error
     if(error)setMessage(error.message)
@@ -593,7 +619,7 @@ export function OrdersPage() {
         </div>
       ):(
         <div className="table-scroll"><table className="module-table commercial-table"><thead><tr><th>Pedido</th><th>Data</th><th>Cliente</th><th>Vendedor</th><th>Produtos / unidades</th><th>Pagamento</th><th>Valor</th><th>Etapa</th><th>Data de entrega</th><th>Ações</th></tr></thead><tbody>
-          {deliveredOrders.map(order=><tr key={order.id}><td><strong>#{String(order.order_number).padStart(5,'0')}</strong></td><td>{dateLabel(order.order_date)}</td><td>{clients.find(item=>item.id===order.client_id)?.trade_name||clients.find(item=>item.id===order.client_id)?.name||'Cliente'}</td><td>{sellers.find(item=>item.id===order.seller_id)?.full_name||'—'}</td><td>{(order.items||[]).map(item=><div key={item.id}>{number(item.quantity_bags)} × {products.find(p=>p.id===item.product_id)?.name||'Produto'}</div>)}</td><td>{paymentLabels[order.payment_method]}</td><td>{money(order.total_amount)}</td><td><span className="table-status ok">Entregue</span></td><td>{order.delivered_at?dateTimeLabel(order.delivered_at):dateLabel(order.updated_at)}</td><td><div className="table-actions"><button className="small-action" type="button" onClick={()=>editOrder(order)}><Edit3 size={14}/> Editar</button><button className="icon-button danger-button" type="button" onClick={()=>void deleteOrder(order)} disabled={saving}><Trash2 size={14}/></button></div></td></tr>)}
+          {deliveredOrders.map(order=><tr key={order.id}><td><strong>#{String(order.order_number).padStart(5,'0')}</strong></td><td>{dateLabel(order.order_date)}</td><td>{clients.find(item=>item.id===order.client_id)?.trade_name||clients.find(item=>item.id===order.client_id)?.name||'Cliente'}</td><td>{sellers.find(item=>item.id===order.seller_id)?.full_name||'—'}</td><td>{(order.items||[]).map(item=><div key={item.id}>{number(item.quantity_bags)} × {products.find(p=>p.id===item.product_id)?.name||'Produto'}</div>)}</td><td>{paymentLabels[order.payment_method]}</td><td>{money(order.total_amount)}</td><td><span className="table-status ok">Entregue</span></td><td>{order.delivered_at?dateTimeLabel(order.delivered_at):dateLabel(order.updated_at)}</td><td><div className="table-actions"><OrderPrint order={order} clients={clients} sellers={sellers} products={products}/><button className="small-action" type="button" onClick={()=>editOrder(order)}><Edit3 size={14}/> Editar</button><button className="icon-button danger-button" type="button" onClick={()=>void deleteOrder(order)} disabled={saving}><Trash2 size={14}/></button></div></td></tr>)}
           {deliveredOrders.length===0&&<tr><td colSpan={10}>Nenhum pedido entregue neste intervalo.</td></tr>}
         </tbody></table></div>
       )}

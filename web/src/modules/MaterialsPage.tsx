@@ -1,3 +1,5 @@
+import {PrintReport,Grid,fmt,br} from './PrintReport'
+import {records,reportDb} from './reportData'
 import { useEffect, useState } from 'react'
 import { ArrowDownToLine, ArrowUpFromLine, Edit3, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -218,6 +220,13 @@ export default function MaterialsPage({userId}:{userId:string}) {
         <label>De <input type="date" value={dateFrom} max={dateTo||undefined} onChange={event=>setDateFrom(event.target.value)}/></label>
         <label>Até <input type="date" value={dateTo} min={dateFrom||undefined} onChange={event=>setDateTo(event.target.value)}/></label>
         <button type="button" className="secondary-button" onClick={()=>{setAppliedFrom(dateFrom);setAppliedTo(dateTo);void load(dateFrom,dateTo)}} disabled={loading||Boolean(dateFrom&&dateTo&&dateFrom>dateTo)}>Filtrar período</button>
+        <PrintReport title="Entradas e saídas de materiais" subtitle={(dateFrom?br(dateFrom):'Início')+' a '+(dateTo?br(dateTo):'último registro')} disabled={!!(dateFrom&&dateTo&&dateFrom>dateTo)} build={async()=>{
+          let q=reportDb.from('stock_movements').select('*,raw_materials(name,unit,cpv_account_code)').order('movement_date')
+          if(dateFrom)q=q.gte('movement_date',dateFrom)
+          if(dateTo)q=q.lte('movement_date',dateTo)
+          const list=await records(q)
+          return <Grid title={list.length+' movimentações'} columns={['Data','Material','Tipo','Quantidade','Custo unit.','DRE','Descrição']} rows={list.map(r=>[br(r.movement_date),r.raw_materials?.name,r.movement_type==='entry'?'Entrada':'Saída',fmt(r.quantity_kg)+' '+(r.unit||r.raw_materials?.unit||'kg'),money(r.unit_cost),r.raw_materials?.cpv_account_code||'3.01',r.description])}/>
+        }}/>
         {(appliedFrom||appliedTo)&&<button type="button" className="small-action" onClick={()=>{setDateFrom('');setDateTo('');setAppliedFrom('');setAppliedTo('');void load('','')}}>Limpar filtro</button>}
         <span>{(appliedFrom||appliedTo)?'Movimentações no intervalo selecionado':'Exibindo as 10 operações mais recentes'}</span>
       </div>
