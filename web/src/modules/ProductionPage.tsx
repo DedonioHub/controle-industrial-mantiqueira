@@ -1,3 +1,5 @@
+import {RangeReport,Grid,fmt as quantity,br} from './PrintReport'
+import {records as fetchRows,reportDb} from './reportData'
 import { useEffect, useMemo, useState } from 'react'
 import { Clock, Edit3, Factory, Plus, RefreshCw, Save, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -214,6 +216,23 @@ export default function ProductionPage({userId}:{userId:string}) {
     </section>
 
     <section className="content-card module-card">
+      <RangeReport title="Produção industrial" monthly build={async(a,b)=>{
+        const list=await fetchRows(reportDb.from('production_records')
+          .select('production_date,bags,total_kg,start_time,end_time,stoppage_minutes,notes,products(name),production_periods(period_number,frequency_hz,start_time,end_time)')
+          .gte('production_date',a).lte('production_date',b).order('production_date'))
+        const totals=new Map<string,number[]>()
+        for(const r of list){
+          const name=r.products?.name||'Produto sem nome'
+          const t=totals.get(name)||[0,0,0]
+          t[0]+=Number(r.bags);t[1]+=Number(r.total_kg);t[2]+=Number(r.stoppage_minutes||0)
+          totals.set(name,t)
+        }
+        return <><Grid title="Totais por produto" columns={['Produto','Sacos','Peso (kg)','Paradas (min)']}
+          rows={[...[...totals].map(([k,t])=>[k,...t.map(quantity)]),['Total',...[0,1,2].map(i=>quantity([...totals.values()].reduce((s,v)=>s+v[i],0)))]]}/>
+          <Grid title="Apontamentos" columns={['Dia / turno','Produto','Sacos / kg','Parada (min)','Extrusora / horários','Observações']}
+            rows={list.map(r=>[br(r.production_date)+' '+[r.start_time,r.end_time].map(t=>t?.slice(0,5)).join('–'),r.products?.name,quantity(r.bags)+' / '+quantity(r.total_kg),r.stoppage_minutes,
+              r.production_periods.sort((x:any,y:any)=>x.period_number-y.period_number).map((p:any)=><div key={p.period_number}>{p.frequency_hz} Hz · {p.start_time.slice(0,5)}–{p.end_time.slice(0,5)}</div>),r.notes])}/></>
+      }}/>
       <div className="module-card-title"><div><span className="overline">HISTÓRICO</span><h2>Últimos apontamentos</h2></div><button className="secondary-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15} className={loading?'spin':''}/> Atualizar</button></div>
       {loading?<div className="module-empty">Carregando histórico...</div>:records.length===0?<div className="module-empty"><Clock size={23}/><strong>Nenhuma produção registrada.</strong><span>Os apontamentos serão listados aqui.</span></div>:(
         <div className="table-scroll"><table className="module-table"><thead><tr><th>Data</th><th>Produto</th><th>Sacos</th><th>Toneladas</th><th>Horário</th><th>Observação</th><th></th></tr></thead><tbody>

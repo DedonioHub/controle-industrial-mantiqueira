@@ -1,3 +1,6 @@
+import {Grid,RangeReport,br} from './PrintReport'
+import {pages,records,related} from './reportData'
+const businessDate=(ts:string)=>new Date(ts).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarDays, FileText, RefreshCw, Save, Wallet } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -25,21 +28,21 @@ const activityForGroup = (group: number): Activity => group === 6 ? 'FCI' : grou
 async function fetchMovements(fromDate: string, toDate: string): Promise<Movement[]> {
   if (fromDate > toDate) return []
   const [settlementResult, receiptResult] = await Promise.all([
-    db.from('financial_settlements')
+    pages(db.from('financial_settlements')
       .select('id,settlement_date,amount,description,financial_entries!inner(description,entry_type,active,chart_accounts(dre_group,code,name))')
       .eq('financial_entries.active', true)
       .gte('settlement_date', fromDate).lte('settlement_date', toDate)
-      .order('settlement_date'),
-    db.from('commercial_order_installments')
+      .order('settlement_date')),
+    pages(db.from('commercial_order_installments')
       .select('id,order_id,installment_number,amount,received_at,commercial_orders(order_number)')
       .not('received_at', 'is', null)
       .gte('received_at', startTimestamp(fromDate)).lte('received_at', endTimestamp(toDate))
-      .order('received_at'),
+      .order('received_at')),
   ])
   if (settlementResult.error) throw settlementResult.error
   if (receiptResult.error) throw receiptResult.error
 
-  const settlements: Movement[] = (settlementResult.data || []).map((row: any) => {
+  const settlements: Movement[] = (settlementResult.data || []).map((row: any):Movement|null => {
     const entry = Array.isArray(row.financial_entries) ? row.financial_entries[0] : row.financial_entries
     const account = Array.isArray(entry?.chart_accounts) ? entry.chart_accounts[0] : entry?.chart_accounts
     if (account?.code === '7.01' || Number(account?.dre_group || 0) === 8) return null
@@ -59,7 +62,7 @@ async function fetchMovements(fromDate: string, toDate: string): Promise<Movemen
     const orderNumber = order?.order_number ? String(order.order_number).padStart(5, '0') : String(row.order_id).slice(0, 8)
     return {
       id: 'receipt-' + row.id,
-      date: String(row.received_at).slice(0, 10),
+      date: businessDate(row.received_at),
       description: 'Recebimento do pedido #' + orderNumber + ' · parcela ' + row.installment_number,
       direction: 'entrada',
       activity: 'FCO',
@@ -193,6 +196,55 @@ export function CashFlowPage() {
     { code: 'FCF', title: 'Atividades de Financiamento', subtitle: 'Empréstimos, financiamentos e movimentações de capital' },
   ]
 
+  async function cashReport(a:string,b:string){
+    const [prior,openings,moves,stock,history]=await Promise.all([
+      db.from('cash_flow_daily_openings').select('*').lt('movement_date',a).order('movement_date',{ascending:false}).limit(1).maybeSingle(),
+      records(db.from('cash_flow_daily_openings').select('*').gte('movement_date',a).lte('movement_date',b),'movement_date'),
+      fetchMovements(a,b),
+      records(db.from('finished_goods_movements').select('movement_date,quantity_bags,cpv_301,cpv_302,cpv_303,cpv_304,cpv_305,products(name)').eq('movement_type','order_out').gte('movement_date',a).lte('movement_date',b).order('movement_date')),
+      records(db.from('commercial_order_status_history').select('order_id,changed_at').eq('new_status','faturado').gte('changed_at',startTimestamp(a)).lte('changed_at',endTimestamp(b)).order('changed_at'))
+    ])
+    if(prior.error)throw new Error(prior.error.message)
+    const invoices=new Map<string,string>(history.map(r=>[r.order_id,businessDate(r.changed_at)]))
+    const sales=await related([...invoices.keys()],ids=>db.from('commercial_orders').select('id,order_number,total_amount').in('id',ids).in('status',['faturado','a_caminho','entregue']))
+    if(sales.error)throw new Error(sales.error.message)
+    const saved=new Map(openings.map(r=>[r.movement_date,r]))
+    const net=(r:Movement)=>r.direction==='entrada'?r.amount:-r.amount
+    let balance=Number(saved.get(a)?.opening_balance||0)
+    if(!saved.has(a)&&prior.data){
+      const carry=await fetchMovements(prior.data.movement_date,shiftDate(a,-1))
+      balance=Number(prior.data.opening_balance)+carry.reduce((s,r)=>s+net(r),0)
+    }
+    const initial=balance
+    const days=new Map<string,number[]>()
+    for(const r of moves){
+      const day=days.get(r.date)||[0,0]
+      day[r.direction==='entrada'?0:1]+=r.amount
+      days.set(r.date,day)
+    }
+    const daily=[...new Set([a,...days.keys(),...saved.keys(),b])].sort().map(day=>{
+      const [income,out]=days.get(day)||[0,0]
+      const start=Number(saved.get(day)?.opening_balance??balance)
+      const adjustment=start-balance
+      balance=start+income-out
+      return [br(day),money(adjustment),money(start),money(income),money(out),money(balance),saved.get(day)?.notes]
+    })
+    const variation=moves.reduce((s,r)=>s+net(r),0)
+    const codes=['301','302','303','304','305']
+    return <>
+      <Grid title="Regime de caixa · aberturas salvas" columns={['Caixa inicial','Variação','Ajustes de abertura','Caixa final']} rows={[[initial,variation,balance-initial-variation,balance].map(money)]}/>
+      <Grid title="Fluxos por atividade" columns={['Atividade','Entradas','Saídas','Saldo']} rows={sections.map(s=>{
+        const flow=moves.filter(r=>r.activity===s.code)
+        const sum=(d:Direction)=>flow.reduce((v,r)=>v+(r.direction===d?r.amount:0),0)
+        return [s.code+' · '+s.title,money(sum('entrada')),money(sum('saida')),money(sum('entrada')-sum('saida'))]
+      })}/>
+      <Grid title="Aberturas e dias com movimento" columns={['Dia','Ajuste','Inicial','Entradas','Saídas','Final','Notas']} rows={daily}/>
+      <Grid title="Movimentações" columns={['Data','Descrição','Atividade','Conta','Entrada','Saída']} rows={moves.map(r=>[br(r.date),r.description,r.activity,r.detail,r.direction==='entrada'?money(r.amount):'—',r.direction==='saida'?money(r.amount):'—'])}/>
+      <Grid title={'Vendas faturadas · '+sales.data.length+' pedidos · '+money(sales.data.reduce((s,r)=>s+Number(r.total_amount),0))} columns={['Data','Pedido','Valor']} rows={sales.data.map(r=>[br(invoices.get(r.id)!),r.order_number,money(r.total_amount)])}/>
+      <Grid title={'CPV · '+number(stock.reduce((s,r)=>s+Number(r.quantity_bags),0))+' sacos · '+money(stock.reduce((s,r)=>s+codes.reduce((t,c)=>t+Number(r['cpv_'+c]||0),0),0))} columns={['Data / produto','Sacos','3.01','3.02','3.03','3.04','3.05']} rows={stock.map(r=>[br(r.movement_date)+' · '+r.products?.name,r.quantity_bags,...codes.map(c=>money(Number(r['cpv_'+c]||0)))])}/>
+    </>
+  }
+
   return <div className="finance-module-stack">
     <section className="content-card cash-flow-header">
       <div className="finance-page-title">
@@ -203,6 +255,8 @@ export function CashFlowPage() {
         <label><CalendarDays size={15}/> Data do movimento <input type="date" value={selectedDate} onChange={event => setSelectedDate(event.target.value)}/></label>
         <button type="button" className="secondary-button" onClick={() => void load()} disabled={loading}><RefreshCw size={14} className={loading ? 'spin' : ''}/> Atualizar</button>
       </div>
+      <RangeReport key={selectedDate} initial={selectedDate} title="DFC · Fluxo de caixa" build={cashReport}/>
+      <small>Impressão com saldos de abertura salvos. Salve alterações antes de imprimir.</small>
     </section>
 
     <section className="content-card cash-flow-opening">

@@ -1,3 +1,5 @@
+import {pages,related} from './reportData'
+import {RangeReport,Grid} from './PrintReport'
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AlertCircle, CheckCircle2, ChevronDown, CircleDollarSign, Edit3, MessageSquareWarning, RefreshCw, Repeat2, Save, Search, Target, Trash2, Users } from 'lucide-react'
@@ -13,7 +15,7 @@ const nextMonthStart=(month:string)=>{const [y,m]=month.split('-').map(Number);c
 const previousMonth=(month:string)=>{const [y,m]=month.split('-').map(Number);const d=new Date(y,m-2,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
 const dateLabel=(value:string|null|undefined)=>value?new Date(value.slice(0,10)+'T12:00:00').toLocaleDateString('pt-BR'):'—'
 const monthLabel=(value:string)=>new Date(value+'-01T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'})
-const timestampDate=(value:string)=>value.slice(0,10)
+const timestampDate=(value:string)=>value.length>10?new Date(value).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}):value
 
 type Seller={id:string;full_name:string;active:boolean;email?:string;phone?:string}
 type Client={id:string;name:string;trade_name:string;document?:string;phone?:string;whatsapp?:string;email?:string;city?:string;state?:string;active?:boolean}
@@ -52,10 +54,10 @@ export default function SellerDashboardPage(){
   async function load(){
     setLoading(true);setMessage('')
     const [sellerResult,clientResult,orderResult,complaintResult]=await Promise.all([
-      db.from('sellers').select('id,full_name,active,email,phone').order('full_name'),
-      db.from('clients').select('id,name,trade_name,document,phone,whatsapp,email,city,state,active').order('name'),
-      db.from('commercial_orders').select('id,order_number,client_id,seller_id,order_date,total_amount,status,payment_method,expected_delivery_date').order('order_date',{ascending:false}).limit(5000),
-      db.from('seller_customer_complaints').select('*').order('complaint_date',{ascending:false}).limit(3000),
+      pages(db.from('sellers').select('id,full_name,active,email,phone').order('full_name')),
+      pages(db.from('clients').select('id,name,trade_name,document,phone,whatsapp,email,city,state,active').order('name')),
+      pages(db.from('commercial_orders').select('id,order_number,client_id,seller_id,order_date,total_amount,status,payment_method,expected_delivery_date').order('order_date',{ascending:false})),
+      pages(db.from('seller_customer_complaints').select('*').order('complaint_date',{ascending:false})),
     ])
     const error=sellerResult.error||clientResult.error||orderResult.error||complaintResult.error
     if(error){setMessage(error.message);setLoading(false);return}
@@ -66,9 +68,9 @@ export default function SellerDashboardPage(){
     let dateMap:Record<string,string>={}
     if(ids.length){
       const [itemResult,installmentResult,historyResult]=await Promise.all([
-        db.from('commercial_order_items').select('id,order_id,product_id,quantity_bags,unit_price,line_total,commission_rate').in('order_id',ids),
-        db.from('commercial_order_installments').select('id,order_id,installment_number,due_date,amount,received_at,payment_method').in('order_id',ids),
-        db.from('commercial_order_status_history').select('order_id,changed_at').in('order_id',ids).eq('new_status','entregue'),
+        related(ids,batch=>db.from('commercial_order_items').select('id,order_id,product_id,quantity_bags,unit_price,line_total,commission_rate').in('order_id',batch)),
+        related(ids,batch=>db.from('commercial_order_installments').select('id,order_id,installment_number,due_date,amount,received_at,payment_method').in('order_id',batch)),
+        related(ids,batch=>db.from('commercial_order_status_history').select('order_id,changed_at').in('order_id',batch).eq('new_status','entregue')),
       ])
       const childError=itemResult.error||installmentResult.error||historyResult.error
       if(childError){setMessage(childError.message);setLoading(false);return}
@@ -256,6 +258,26 @@ export default function SellerDashboardPage(){
         <button type="button" className="secondary-button" onClick={()=>void load()} disabled={loading}><RefreshCw size={14} className={loading?'spin':''}/> Atualizar</button>
       </div>
     </section>
+    {seller&&month&&!loading&&<RangeReport key={month} title={'Painel · '+seller.full_name} initial={monthStartDate} until={new Date(Date.parse(nextMonthDate)-86400000).toISOString().slice(0,10)} build={async(a,b)=>{
+        const inRange=(s:string)=>timestampDate(s)>=a&&timestampDate(s)<=b
+        const delivered=deliveredOrders.filter(r=>inRange(r.delivered_at||r.order_date))
+        const sales=delivered.reduce((s,r)=>s+Number(r.total_amount),0)
+        const generated=delivered.reduce((s,r)=>s+(orderCommission.get(r.id)||0),0)
+        const payments=paidInstallments.filter(r=>r.received_at&&inRange(r.received_at))
+        const released=payments.reduce((s,r)=>{
+          const total=Number(deliveredOrders.find(o=>o.id===r.order_id)?.total_amount||0)
+          return s+(total?(orderCommission.get(r.order_id)||0)*Number(r.amount)/total:0)
+        },0)
+        return <>
+          <Grid title="Resultado do período" columns={['Entregas','Vendas','Recebimentos','Ticket médio']} rows={[[delivered.length,money(sales),money(payments.reduce((s,r)=>s+Number(r.amount),0)),money(delivered.length?sales/delivered.length:0)]]}/>
+          {a===monthStartDate&&b===new Date(Date.parse(nextMonthDate)-86400000).toISOString().slice(0,10)&&<p>Mês anterior · {money(previousSales)} · Falta para igualar · {money(salesToGoal)}</p>}
+          <Grid title="Comissões" columns={['Gerada no período','Taxa média','Liberada no período','Pendente acumulada']} rows={[[money(generated),number(sales?generated*100/sales:0,2)+'%',money(released),money(commissionPending)]]}/>
+          <Grid title="Entregas no período" columns={['Pedido','Entrega','Cliente','Valor','Comissão']} rows={delivered.map(r=>[r.order_number,dateLabel(timestampDate(r.delivered_at||r.order_date)),clientMap.get(r.client_id)?.name,money(r.total_amount),money(orderCommission.get(r.id)||0)])}/>
+          <Grid title="Carteira acumulada até a emissão" columns={['Recompra','Pagamentos em dia','Em aberto','Vencido']} rows={[[number(rebuyRate,1)+'%',receivedOnTimeText,money(totalOpen),money(totalOverdue)]]}/>
+          <Grid title="Clientes da carteira" columns={['Cliente','Pedidos','Vendas','Em aberto','Vencido']} rows={sellerClientRows.map(r=>[r.client.trade_name||r.client.name,r.orders,money(r.revenue),money(r.open),money(r.overdue)])}/>
+          <Grid title="Ocorrências do período" columns={['Data','Cliente','Descrição','Situação','Resolução']} rows={sellerComplaints.filter(r=>inRange(r.complaint_date)).map(r=>[dateLabel(r.complaint_date),clientMap.get(r.client_id)?.name,r.description,r.status,r.resolution])}/>
+        </>
+      }}/>}
     {!selectedSeller?<section className="content-card"><div className="module-empty"><Users size={23}/><strong>Selecione um vendedor para consultar o painel.</strong></div></section>:<>
       <nav className="seller-dashboard-tabs">
         <button type="button" className={activePanel==='overview'?'active':''} onClick={()=>setActivePanel('overview')}>Resumo</button>

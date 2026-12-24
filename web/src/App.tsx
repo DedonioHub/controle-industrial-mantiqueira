@@ -1,8 +1,8 @@
+import BrandLogo from './BrandLogo'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import {
   ArrowUpRight,
-  BarChart3,
   Banknote,
   Bell,
   Building2,
@@ -39,7 +39,6 @@ const StockPanel = lazy(() => import('./modules/StockPanel'))
 const ClientsPage = lazy(() => import('./modules/CommercialPages').then(module => ({ default: module.ClientsPage })))
 const OrdersPage = lazy(() => import('./modules/CommercialPages').then(module => ({ default: module.OrdersPage })))
 const SellersPage = lazy(() => import('./modules/CommercialPages').then(module => ({ default: module.SellersPage })))
-const ReportsPage = lazy(() => import('./modules/FinanceReportsPage').then(module => ({ default: module.ReportsPage })))
 const CashFlowPage = lazy(() => import('./modules/CashFlowPage').then(module => ({ default: module.CashFlowPage })))
 const FinancialDashboardPage = lazy(() => import('./modules/FinancialDashboardPage'))
 const FinancePage = lazy(() => import('./modules/FinancialPages').then(module => ({ default: module.FinancePage })))
@@ -104,11 +103,10 @@ const navigation: NavItem[] = [
   { label: 'Estoque', icon: Boxes, section: 'OPERAÇÃO' },
   { label: 'Matérias-primas', icon: Wheat, section: 'CADASTROS' },
   { label: 'Produtos e fórmulas', icon: Package, section: 'CADASTROS' },
-  { label: 'Relatórios', icon: BarChart3, section: 'GESTÃO' },
   { label: 'Pedidos', icon: ShoppingCart, section: 'COMERCIAL' },
   { label: 'Clientes', icon: Building2, section: 'COMERCIAL' },
   { label: 'Vendedores', icon: UserRound, section: 'COMERCIAL' },
-  { label: 'Faturamento', icon: Banknote, section: 'COMERCIAL' },
+  { label: 'Recebimentos', icon: Banknote, section: 'COMERCIAL' },
   { label: 'Resumo vendas', icon: TrendingUp, section: 'COMERCIAL' },
   { label: 'Painel vendedores', icon: UserRound, section: 'COMERCIAL' },
   { label: 'Fornecedores', icon: Building2, section: 'FINANCEIRO' },
@@ -143,32 +141,6 @@ function localDateString(date: Date) {
   return `${year}-${month}-${day}`
 }
 
-
-function BrandLogo({ compact = false }: { compact?: boolean }) {
-  return (
-    <svg className={compact ? 'brand-logo compact' : 'brand-logo'} viewBox="0 0 520 270" role="img" aria-label="Mantiqueira Pet">
-      <defs>
-        <linearGradient id="mantiqueira-gold" x1="0" x2="1" y1="0" y2="1">
-          <stop offset="0%" stopColor="#f6d36c" />
-          <stop offset="52%" stopColor="#d7aa37" />
-          <stop offset="100%" stopColor="#a8791b" />
-        </linearGradient>
-      </defs>
-      <g fill="none" stroke="url(#mantiqueira-gold)" strokeLinecap="round" strokeLinejoin="round">
-        <path strokeWidth="4.5" d="M18 142 L58 118 L84 119 L114 94 L142 100 L170 75 L194 82 L222 44 L245 38 L270 4 L291 23 L311 21 L337 49 L357 47 L382 72 L407 76 L438 105 L494 143" />
-        <path strokeWidth="3.5" d="M52 140 L132 112 L184 86 L222 67 L270 4 L289 61 L316 80 L349 91 L390 119 L462 145" />
-        <path strokeWidth="3" d="M96 141 L169 116 L213 91 L260 51 L284 79 L306 105 L350 124 L386 144" />
-        <path strokeWidth="2.3" d="M145 144 L210 119 L250 89 L271 60 L287 102 L326 141" />
-        <path strokeWidth="2" d="M190 140 L236 117 L269 91 L287 124 L311 147" />
-        <path strokeWidth="1.8" d="M285 27 L307 54 L323 68 L341 80 L361 91 L383 104 L407 114" />
-        <path strokeWidth="1.6" d="M272 28 L250 60 L228 83 L205 99 L184 112" />
-      </g>
-      <text x="260" y="210" textAnchor="middle" textLength="475" lengthAdjust="spacingAndGlyphs" fill="url(#mantiqueira-gold)" fontFamily="Georgia, 'Times New Roman', serif" fontSize="67" letterSpacing="1">MANTIQUEIRA</text>
-      <path d="M24 231 H356 M426 231 H500" fill="none" stroke="url(#mantiqueira-gold)" strokeWidth="1.7" />
-      <text x="396" y="262" textAnchor="middle" fill="url(#mantiqueira-gold)" fontFamily="'Brush Script MT', 'Segoe Script', cursive" fontStyle="italic" fontSize="53">Pet</text>
-    </svg>
-  )
-}
 
 function minutesFromClock(value: string | null) {
   if (!value) return null
@@ -612,11 +584,10 @@ function App() {
     'Painel Financeiro': 'Acompanhe caixa, compromissos, recebimentos e movimentações da semana.',
     'DRE': 'Consulte o resultado mensal por competência e a geração de caixa.',
     'DFC': 'Acompanhe diariamente as entradas, saídas e o saldo final de caixa.',
-    'Relatórios': 'Consulte os indicadores e a evolução da fábrica.',
     'Pedidos': 'Acompanhe propostas e pedidos em um quadro por etapa, vendedor e data.',
     'Clientes': 'Cadastre e consulte os dados completos dos clientes.',
     'Vendedores': 'Gerencie os vendedores e seus dados comerciais.',
-    'Faturamento': 'Acompanhe as parcelas de pedidos entregues e marque os recebimentos.',
+    'Recebimentos': 'Acompanhe as parcelas de pedidos entregues e marque os recebimentos.',
     'Resumo vendas': 'Analise vendas entregues, recompras, clientes, comissões liberadas e pendentes por vendedor.',
     'Painel vendedores': 'Acompanhe comissão por recebimento, carteira de clientes, recompra, metas e reclamações de cada vendedor.',
     'Fornecedores': 'Cadastre e consulte fornecedores vinculados às despesas e contas da empresa.',
@@ -644,7 +615,7 @@ function App() {
                   <button key={item.label} type="button" className={`nav-link ${activePage === item.label ? 'active' : ''}`} onClick={() => setActivePage(item.label)}>
                     <Icon size={18} strokeWidth={1.8} />
                     <span>{item.label}</span>
-                    {['Relatórios','Equipe'].includes(item.label) && <span className="nav-soon">EM BREVE</span>}
+                    {['Equipe'].includes(item.label) && <span className="nav-soon">EM BREVE</span>}
                   </button>
                 )
               })}
@@ -799,15 +770,13 @@ function App() {
             <CashFlowPage />
           ) : activePage === 'DRE' ? (
             <FinancePage />
-          ) : activePage === 'Relatórios' ? (
-            <ReportsPage />
           ) : activePage === 'Pedidos' ? (
             <OrdersPage />
           ) : activePage === 'Clientes' ? (
             <ClientsPage />
           ) : activePage === 'Vendedores' ? (
             <SellersPage />
-          ) : activePage === 'Faturamento' ? (
+          ) : activePage === 'Recebimentos' ? (
             <BillingPage />
           ) : activePage === 'Resumo vendas' ? (
             <SalesSummaryPage />

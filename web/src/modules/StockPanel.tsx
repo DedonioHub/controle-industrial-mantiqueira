@@ -1,3 +1,5 @@
+import {RangeReport,Grid,fmt,br,localDay} from './PrintReport'
+import {reportDb,records} from './reportData'
 import { useEffect, useMemo, useState } from 'react'
 import { Archive, ArchiveRestore, RefreshCw, Trash2, Wheat } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -122,6 +124,19 @@ export default function StockPanel({showActions=true}:{showActions?:boolean}) {
         <button className="secondary-button" type="button" onClick={()=>void load()} disabled={loading}><RefreshCw size={15} className={loading?'spin':''}/> Atualizar</button>
       </div>
     </div>
+    {showActions&&<RangeReport title="Posição de estoque" build={async(a,b)=>{
+      const [materials,goods,raw,finished]=await Promise.all([
+        records(reportDb.from('raw_materials').select('*').order('name')),
+        records(reportDb.from('finished_goods_stock').select('product_id,quantity_bags,products(name,bag_weight_kg)'),'product_id'),
+        records(reportDb.from('stock_movements').select('movement_date,movement_type,quantity_kg,unit,raw_materials(name)').gte('movement_date',a).lte('movement_date',b).order('movement_date')),
+        records(reportDb.from('finished_goods_movements').select('movement_date,movement_type,quantity_bags,description,products(name)').gte('movement_date',a).lte('movement_date',b).order('movement_date'))
+      ])
+      return <><h3>Saldos atuais em {br(localDay())}</h3>
+        <Grid title="Matérias-primas e insumos" columns={['Material','Unidade','Saldo','Mínimo','Valor em estoque']} rows={materials.filter(r=>showArchived||r.active).map(r=>[r.name+(r.active?'':' (arquivado)'),r.unit,fmt(r.stock_kg),fmt(r.minimum_stock_kg),money(r.stock_kg*r.cost_per_kg)])}/>
+        <Grid title="Produtos acabados" columns={['Produto','Sacos','Peso total (kg)']} rows={goods.map(r=>[r.products?.name,fmt(r.quantity_bags),fmt(r.quantity_bags*r.products?.bag_weight_kg)])}/>
+        <Grid title="Materiais · movimentações do período" columns={['Data','Material','Tipo','Quantidade']} rows={raw.map(r=>[br(r.movement_date),r.raw_materials?.name,r.movement_type==='entry'?'Entrada':'Saída',fmt(r.quantity_kg)+' '+r.unit])}/>
+        <Grid title="Produtos acabados · movimentações do período" columns={['Data','Produto','Tipo','Descrição','Sacos']} rows={finished.map(r=>[br(r.movement_date),r.products?.name,r.movement_type==='order_out'?'Saída':r.movement_type==='production_in'?'Entrada':'Ajuste',r.description,fmt(r.quantity_bags)])}/></>
+    }}/>}
     <div className="stock-kpi-strip">
       <div><span>Itens ativos</span><strong>{activeItems.length}</strong></div>
       <div><span>Estoque mínimo</span><strong>{lowStock}</strong></div>
