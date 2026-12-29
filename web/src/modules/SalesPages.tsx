@@ -1,3 +1,4 @@
+import {useTabDraft} from '../lib/usePersistentDraft'
 import {pages,related} from './reportData'
 import {PrintReport,Grid,period} from './PrintReport'
 import { useEffect, useMemo, useState } from 'react'
@@ -47,12 +48,12 @@ export function BillingPage() {
   const [loading,setLoading]=useState(true)
   const [savingId,setSavingId]=useState('')
   const [message,setMessage]=useState('')
-  const [search,setSearch]=useState('')
-  const [fromDate,setFromDate]=useState('')
-  const [toDate,setToDate]=useState('')
-  const [stateFilter,setStateFilter]=useState<'all'|'open'|'paid'|'overdue'>('open')
-  const [expanded,setExpanded]=useState<Record<string,boolean>>({})
-  const [receiptDates,setReceiptDates]=useState<Record<string,string>>({})
+  const [search,setSearch]=useTabDraft('BillingPage.search','')
+  const [fromDate,setFromDate]=useTabDraft('BillingPage.fromDate','')
+  const [toDate,setToDate]=useTabDraft('BillingPage.toDate','')
+  const [stateFilter,setStateFilter]=useTabDraft<'all'|'open'|'paid'|'overdue'>('BillingPage.stateFilter','open')
+  const [expanded,setExpanded]=useTabDraft<Record<string,boolean>>('BillingPage.expanded',{})
+  const [receiptDates,setReceiptDates]=useTabDraft<Record<string,string>>('BillingPage.receiptDates',{})
 
   async function load() {
     setLoading(true);setMessage('')
@@ -195,10 +196,10 @@ function SalesLineChart({items}:{items:SalesPoint[]}) {
 }
 
 export function SalesSummaryPage() {
-  const [fromDate,setFromDate]=useState(startMonth())
-  const [toDate,setToDate]=useState(today())
-  const [appliedFrom,setAppliedFrom]=useState(startMonth())
-  const [appliedTo,setAppliedTo]=useState(today())
+  const [fromDate,setFromDate]=useTabDraft('SalesSummaryPage.fromDate',startMonth())
+  const [toDate,setToDate]=useTabDraft('SalesSummaryPage.toDate',today())
+  const [appliedFrom,setAppliedFrom]=useTabDraft('SalesSummaryPage.appliedFrom',startMonth())
+  const [appliedTo,setAppliedTo]=useTabDraft('SalesSummaryPage.appliedTo',today())
   const [orders,setOrders]=useState<DeliveredOrder[]>([])
   const [items,setItems]=useState<SaleItem[]>([])
   const [installments,setInstallments]=useState<Installment[]>([])

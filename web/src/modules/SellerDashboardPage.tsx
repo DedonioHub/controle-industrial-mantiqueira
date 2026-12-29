@@ -1,3 +1,4 @@
+import {useTabDraft} from '../lib/usePersistentDraft'
 import {pages,related} from './reportData'
 import {RangeReport,Grid} from './PrintReport'
 import { useEffect, useMemo, useState } from 'react'
@@ -31,25 +32,25 @@ type SellerClientRow={client:Client;orders:number;revenue:number;lastPurchase:st
 
 export default function SellerDashboardPage(){
   const [sellers,setSellers]=useState<Seller[]>([])
-  const [selectedSeller,setSelectedSeller]=useState('')
+  const [selectedSeller,setSelectedSeller]=useTabDraft('SellerDashboardPage.selectedSeller','')
   const [clients,setClients]=useState<Client[]>([])
   const [orders,setOrders]=useState<Order[]>([])
   const [items,setItems]=useState<Item[]>([])
   const [installments,setInstallments]=useState<Installment[]>([])
   const [complaints,setComplaints]=useState<Complaint[]>([])
-  const [month,setMonth]=useState(monthNow())
-  const [search,setSearch]=useState('')
-  const [complaintSearch,setComplaintSearch]=useState('')
-  const [complaintStatusFilter,setComplaintStatusFilter]=useState('')
-  const [complaintFrom,setComplaintFrom]=useState('')
-  const [complaintTo,setComplaintTo]=useState('')
-  const [showComplaintForm,setShowComplaintForm]=useState(false)
-  const [editingComplaint,setEditingComplaint]=useState<string|null>(null)
-  const [complaintForm,setComplaintForm]=useState<ComplaintForm>(emptyComplaint())
+  const [month,setMonth]=useTabDraft('SellerDashboardPage.month',monthNow())
+  const [search,setSearch]=useTabDraft('SellerDashboardPage.search','')
+  const [complaintSearch,setComplaintSearch]=useTabDraft('SellerDashboardPage.complaintSearch','')
+  const [complaintStatusFilter,setComplaintStatusFilter]=useTabDraft('SellerDashboardPage.complaintStatusFilter','')
+  const [complaintFrom,setComplaintFrom]=useTabDraft('SellerDashboardPage.complaintFrom','')
+  const [complaintTo,setComplaintTo]=useTabDraft('SellerDashboardPage.complaintTo','')
+  const [showComplaintForm,setShowComplaintForm]=useTabDraft('SellerDashboardPage.showComplaintForm',false)
+  const [editingComplaint,setEditingComplaint]=useTabDraft<string|null>('SellerDashboardPage.editingComplaint',null)
+  const [complaintForm,setComplaintForm]=useTabDraft<ComplaintForm>('SellerDashboardPage.complaintForm',emptyComplaint())
   const [saving,setSaving]=useState(false)
   const [loading,setLoading]=useState(true)
   const [message,setMessage]=useState('')
-  const [activePanel,setActivePanel]=useState<'overview'|'clients'|'complaints'>('overview')
+  const [activePanel,setActivePanel]=useTabDraft<'overview'|'clients'|'complaints'>('SellerDashboardPage.activePanel','overview')
 
   async function load(){
     setLoading(true);setMessage('')

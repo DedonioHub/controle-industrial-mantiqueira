@@ -1,3 +1,4 @@
+import {useTabDraft} from '../lib/usePersistentDraft'
 import {RangeReport,Grid,fmt,br,localDay} from './PrintReport'
 import {reportDb,records} from './reportData'
 import { useEffect, useMemo, useState } from 'react'
@@ -38,7 +39,7 @@ export default function StockPanel({showActions=true}:{showActions?:boolean}) {
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [message,setMessage]=useState('')
-  const [showArchived,setShowArchived]=useState(false)
+  const [showArchived,setShowArchived]=useTabDraft('StockPanel.showArchived',false)
 
   async function load() {
     setLoading(true)
@@ -111,7 +112,7 @@ export default function StockPanel({showActions=true}:{showActions?:boolean}) {
   }
 
   const activeItems=items.filter(item=>item.active)
-  const visibleItems=showArchived?items:activeItems
+  const visibleItems=showActions&&showArchived?items:activeItems
   const inventoryValue=activeItems.reduce((sum,item)=>sum+Number(item.stock_kg)*Number(item.cost_per_kg),0)
   const inventoryKg=activeItems.reduce((sum,item)=>sum+Number(item.stock_kg),0)
   const lowStock=activeItems.filter(item=>Number(item.stock_kg)<=Number(item.minimum_stock_kg)).length

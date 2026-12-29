@@ -1,54 +1,49 @@
-import { createContext, useContext, useCallback, useEffect, useRef, useState } from 'react'
-import type { Dispatch, SetStateAction } from 'react'
+import {createContext,useContext,useCallback,useRef,useState} from 'react'
+import type {Dispatch,SetStateAction} from 'react'
+
 export const DraftScope=createContext('')
+const fallback=new Map<string,string>()
 
-/**
- * Persists unfinished form data in this browser so it survives navigation
- * between application modules, refreshes, and other tabs on the same origin.
- */
-export function usePersistentDraft<T>(key: string, initialValue: T): [T, Dispatch<SetStateAction<T>>] {
-  const storageKey = 'mantiqueira-industrial:draft:' + useContext(DraftScope) + key
+export function readDraftValue(key:string,temporary=false){
+  if(fallback.has(key))return fallback.get(key)
+  try{return (temporary?sessionStorage:localStorage).getItem(key)}
+  catch{return null}
+}
 
-  const [value, setValue] = useState<T>(() => {
-    if (typeof window === 'undefined') return initialValue
-    try {
-      const saved = window.localStorage.getItem(storageKey)
-      return saved === null ? initialValue : JSON.parse(saved) as T
-    } catch {
-      return initialValue
-    }
+export function writeDraftValue(key:string,value:unknown,temporary=false){
+  const serialized=JSON.stringify(value)
+  try{
+    const store=temporary?sessionStorage:localStorage
+    if(value===undefined)store.removeItem(key)
+    else store.setItem(key,serialized)
+    fallback.delete(key)
+  }catch{
+    fallback.set(key,serialized)
+    window.dispatchEvent(new Event('mp-draft-unavailable'))
+  }
+}
+
+// One key per user and field. Read only on mount so another window cannot
+// replace the form currently being typed into.
+export function usePersistentDraft<T>(key:string,initialValue:T,temporary=false):[T,Dispatch<SetStateAction<T>>]{
+  const storageKey='mantiqueira-industrial:draft:'+useContext(DraftScope)+key
+  const [value,setValue]=useState<T>(()=>{
+    try{
+      const saved=readDraftValue(storageKey,temporary)
+      return saved==null?initialValue:JSON.parse(saved) as T
+    }catch{return initialValue}
   })
-
-  const valueRef = useRef(value)
-  valueRef.current = value
-
-  const setPersistentValue = useCallback<Dispatch<SetStateAction<T>>>((update) => {
-    const next = typeof update === 'function'
-      ? (update as (previous: T) => T)(valueRef.current)
-      : update
-    valueRef.current = next
-    try {
-      if (typeof window !== 'undefined') window.localStorage.setItem(storageKey, JSON.stringify(next))
-    } catch {
-      // Keep the form usable if storage is unavailable or full.
-    }
+  const ref=useRef(value)
+  const change=useCallback<Dispatch<SetStateAction<T>>>(update=>{
+    const next=typeof update==='function'?(update as (prev:T)=>T)(ref.current):update
+    ref.current=next
+    writeDraftValue(storageKey,next,temporary)
     setValue(next)
-  }, [storageKey])
+  },[storageKey,temporary])
+  return [value,change]
+}
 
-  useEffect(() => {
-    function syncFromAnotherTab(event: StorageEvent) {
-      if (event.key !== storageKey || event.newValue === null) return
-      try {
-        const next=JSON.parse(event.newValue) as T
-        valueRef.current=next
-        setValue(next)
-      } catch {
-        // Ignore malformed data written by another browser tab.
-      }
-    }
-    window.addEventListener('storage', syncFromAnotherTab)
-    return () => window.removeEventListener('storage', syncFromAnotherTab)
-  }, [storageKey])
-
-  return [value, setPersistentValue]
+// Filters and personal data stay in this browser tab across reloads.
+export function useTabDraft<T>(key:string,initial:T){
+  return usePersistentDraft(key,initial,true)
 }

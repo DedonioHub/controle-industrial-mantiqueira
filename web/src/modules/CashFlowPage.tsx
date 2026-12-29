@@ -135,7 +135,7 @@ export function CashFlowPage() {
       setStockOutRows((stockResult.data||[]) as StockOutMovement[])
       setDailyInvoicedSales({count:invoiceCount,total:invoiceTotal})
       if(!openingDrafts[selectedDate]?.dirty){
-        setOpeningDrafts(current=>({...current,[selectedDate]:{value:opening.toFixed(2),notes,dirty:false}}))
+        setOpeningDrafts(current=>current[selectedDate]?.dirty?current:{...current,[selectedDate]:{value:opening.toFixed(2),notes,dirty:false}})
       }
       setSavedOpening(hasSavedOpening&&!openingDrafts[selectedDate]?.dirty)
       setRows(dayRows)

@@ -1,3 +1,4 @@
+import {useTabDraft} from '../lib/usePersistentDraft'
 import {useState, type ReactNode} from 'react'
 import {createPortal,flushSync} from 'react-dom'
 import {Printer} from 'lucide-react'
@@ -39,8 +40,9 @@ export function PrintReport({title,subtitle,build,disabled,compact}:Props){
 }
 
 export function RangeReport({title,initial=localDay(),monthly,until,build}:{title:string;initial?:string;until?:string;monthly?:boolean;build:(a:string,b:string)=>Promise<ReactNode>}){
-  const [a,setA]=useState(monthly?initial.slice(0,7)+'-01':initial)
-  const [b,setB]=useState(until||(monthly?last(initial):initial))
+  const scope='report:'+title+':'+initial
+  const [a,setA]=useTabDraft(scope+':start',monthly?initial.slice(0,7)+'-01':initial)
+  const [b,setB]=useTabDraft(scope+':end',until||(monthly?last(initial):initial))
   function last(day:string){const [y,m]=day.split('-').map(Number);return day.slice(0,7)+'-'+new Date(y,m,0).getDate()}
   return <div className="mp-range">
     {monthly&&<label>Mês de produção<input type="month" value={a.slice(0,7)} onChange={e=>{if(e.target.value){setA(e.target.value+'-01');setB(last(e.target.value))}}}/></label>}
