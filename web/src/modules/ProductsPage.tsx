@@ -1,3 +1,6 @@
+import {useLayoutEffect} from 'react'
+import {readDraftValue,writeDraftValue} from '../lib/usePersistentDraft'
+import {useTabDraft} from '../lib/usePersistentDraft'
 import {PrintReport,Grid,fmt} from './PrintReport'
 import {reportDb,records} from './reportData'
 import { useEffect, useState } from 'react'
@@ -22,7 +25,7 @@ type ProductDraft = {
 }
 function readProductDraft(key:string):Partial<ProductDraft>|null {
   try {
-    const raw=localStorage.getItem(key)
+    const raw=readDraftValue(key)
     if(!raw)return null
     return JSON.parse(raw) as Partial<ProductDraft>
   } catch { return null }
@@ -38,15 +41,15 @@ export default function ProductsPage({userId}:{userId:string}) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
-  const [editingId, setEditingId] = useState<string | null>(draftSeed?.editingId||null)
-  const [name, setName] = useState(draftSeed?.name||'')
-  const [brand, setBrand] = useState(draftSeed?.brand||'Mantiqueira Pet')
-  const [bagWeight, setBagWeight] = useState(draftSeed?.bagWeight||'15')
-  const [salePrice, setSalePrice] = useState(draftSeed?.salePrice||'0')
-  const [commissionRate,setCommissionRate]=useState(draftSeed?.commissionRate||'0')
+  const [editingId, setEditingId] = useState<string | null>(draftSeed?.editingId??null)
+  const [name, setName] = useState(draftSeed?.name??'')
+  const [brand, setBrand] = useState(draftSeed?.brand??'Mantiqueira Pet')
+  const [bagWeight, setBagWeight] = useState(draftSeed?.bagWeight??'15')
+  const [salePrice, setSalePrice] = useState(draftSeed?.salePrice??'0')
+  const [commissionRate,setCommissionRate]=useState(draftSeed?.commissionRate??'0')
   const [formula, setFormula] = useState<FormulaLine[]>(draftSeed?.formula?.length ? draftSeed.formula : [{ raw_material_id: '', quantity_kg: '' }])
   const [packaging,setPackaging] = useState<PackagingLine[]>(draftSeed?.packaging?.length ? draftSeed.packaging : [])
-  const [showArchived, setShowArchived] = useState(false)
+  const [showArchived, setShowArchived] = useTabDraft('ProductsPage.showArchived',false)
 
   async function load() {
     setLoading(true)
@@ -79,23 +82,10 @@ export default function ProductsPage({userId}:{userId:string}) {
   }
   useEffect(() => { void load() }, [showArchived])
 
-  useEffect(() => {
-    const saveDraft=()=>{
-      try {
-        const draft:ProductDraft={editingId,name,brand,bagWeight,salePrice,commissionRate,formula,packaging}
-        const hasContent=Boolean(name.trim() || editingId || brand!=='Mantiqueira Pet' || bagWeight!=='15' || salePrice!=='0' || commissionRate!=='0' || formula.some(line=>line.raw_material_id || line.quantity_kg) || packaging.some(line=>line.raw_material_id || line.quantity_per_bag))
-        if(hasContent) localStorage.setItem(draftKey,JSON.stringify(draft))
-        else localStorage.removeItem(draftKey)
-      } catch { /* Browser storage may be disabled; the form remains usable. */ }
-    }
-    saveDraft()
-    window.addEventListener('pagehide',saveDraft)
-    document.addEventListener('visibilitychange',saveDraft)
-    return ()=>{
-      saveDraft()
-      window.removeEventListener('pagehide',saveDraft)
-      document.removeEventListener('visibilitychange',saveDraft)
-    }
+  useLayoutEffect(()=>{
+    const draft:ProductDraft={editingId,name,brand,bagWeight,salePrice,commissionRate,formula,packaging}
+    const hasContent=Boolean(formula.length>1 || packaging.length>0 || name.trim() || editingId || brand!=='Mantiqueira Pet' || bagWeight!=='15' || salePrice!=='0' || commissionRate!=='0' || formula.some(line=>line.raw_material_id || line.quantity_kg) || packaging.some(line=>line.raw_material_id || line.quantity_per_bag))
+    writeDraftValue(draftKey,hasContent?draft:undefined)
   },[draftKey,editingId,name,brand,bagWeight,salePrice,commissionRate,formula,packaging])
 
   function resetForm() {

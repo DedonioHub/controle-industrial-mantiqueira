@@ -1,5 +1,5 @@
 import {useRef} from 'react'
-import {DraftScope} from './lib/usePersistentDraft'
+import {DraftScope,readDraftValue,writeDraftValue} from './lib/usePersistentDraft'
 import {Home,Team} from './Access'
 import BrandLogo from './BrandLogo'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
@@ -382,12 +382,27 @@ function App() {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [checking, setChecking] = useState(true)
   const [accessMessage, setAccessMessage] = useState('')
-  const [requested, setActivePage] = useState('Visão geral')
+  const [requested, requestPage] = useState('Visão geral')
+  const verified=useRef<string|null>(null)
+  const [storageWarning,warn]=useState(false)
+  useEffect(()=>{
+    const notify=()=>warn(true)
+    window.addEventListener('mp-draft-unavailable',notify)
+    return ()=>window.removeEventListener('mp-draft-unavailable',notify)
+  },[])
+  function setActivePage(page:string){
+    requestPage(page)
+    if(verified.current)writeDraftValue('mp-page:'+verified.current,page,true)
+  }
   const accessible=navigation.filter(i=>i.label==='Visão geral'||profile?.owner||(i.label!=='Criar usuário'&&profile?.tabs.includes(i.label)))
   const can=(label:string)=>accessible.some(i=>i.label===label)
   const activePage=can(requested)?requested:'Visão geral'
   const generation=useRef(0)
-  const [selectedWeekStart, setSelectedWeekStart] = useState(() => localDateString(weekStartFor(new Date())))
+  const [selectedWeekStart, selectWeek] = useState(() => localDateString(weekStartFor(new Date())))
+  function setSelectedWeekStart(day:string){
+    selectWeek(day)
+    if(verified.current)writeDraftValue('mp-week:'+verified.current,day,true)
+  }
   const [weeklyRows, setWeeklyRows] = useState<DashboardRecord[]>([])
   const [metricsLoading, setMetricsLoading] = useState(false)
   const [weeklyError, setWeeklyError] = useState('')
@@ -395,19 +410,35 @@ function App() {
   const verifyProfile = useCallback(async (currentSession: Session | null) => {
     const token=++generation.current
     if (!currentSession) {
+      if(verified.current)writeDraftValue('mp-page:'+verified.current,undefined,true)
+      verified.current=null
       setSession(null)
-      setActivePage('Visão geral')
+      requestPage('Visão geral')
       setWeeklyRows([])
       setProfile(null)
       setChecking(false)
       return
     }
 
+    const id=currentSession.user.id
+    // Supabase can emit SIGNED_IN again on focus or token refresh.
+    // Keep the editor mounted during verification of the same account.
+    const sameUser=verified.current===id
+    if(!sameUser){
+      verified.current=null
+      setChecking(true)
+      setProfile(null)
+      setWeeklyRows([])
+    }
     setSession(currentSession)
-    setChecking(true)
     const {data,error}=await (supabase as any).rpc('mp_session')
     if(token!==generation.current)return
-    if(error||!data||data.id!==currentSession.user.id){
+    if(error&&sameUser){
+      setAccessMessage('Não foi possível atualizar a sessão. Confira a conexão antes de salvar.')
+      return
+    }
+    if(error||!data||data.id!==id){
+      verified.current=null
       setAccessMessage('Conta não liberada ou sessão inválida. Entre novamente ou fale com a administração.')
       await supabase.auth.signOut()
       setSession(null)
@@ -416,7 +447,15 @@ function App() {
       return
     }
 
-    setProfile(data)
+    if(!sameUser){
+      verified.current=id
+      const currentWeek=localDateString(weekStartFor(new Date()))
+      try{selectWeek(JSON.parse(readDraftValue('mp-week:'+id,true)||'null')||currentWeek)}
+      catch{selectWeek(currentWeek)}
+      try{requestPage(JSON.parse(readDraftValue('mp-page:'+id,true)||'null')||'Visão geral')}
+      catch{requestPage('Visão geral')}
+    }
+    setProfile(previous=>JSON.stringify(previous)===JSON.stringify(data)?previous:data)
     setAccessMessage('')
     setChecking(false)
   }, [])
@@ -434,16 +473,11 @@ function App() {
 
   useEffect(()=>{
     if(!profile||profile.owner)return
-    const refresh=async()=>{
-      const {data,error}=await (supabase as any).rpc('mp_session')
-      if(error)return
-      if(!data){await supabase.auth.signOut();return}
-      if(data.id===profile.id&&JSON.stringify(profile)!==JSON.stringify(data))setProfile(data)
-    }
+    const refresh=()=>{if(session&&verified.current===session.user.id)void verifyProfile(session)}
     const timer=setInterval(refresh,60000)
     window.addEventListener('focus',refresh)
     return ()=>{clearInterval(timer);window.removeEventListener('focus',refresh)}
-  },[profile])
+  },[profile,session,verifyProfile])
   const loadWeeklyData = useCallback(async () => {
     if (!profile||(!profile.owner&&!profile.tabs.includes('Painel da Produção'))) return
     setMetricsLoading(true)
@@ -647,6 +681,8 @@ function App() {
             )}
           </div>
 
+          {storageWarning&&<div className="notice" role="alert">Armazenamento do navegador indisponível. Salve os dados antes de recarregar ou fechar a página.</div>}
+          {accessMessage&&<div className="notice" role="alert">{accessMessage}</div>}
           <Suspense fallback={<div className="module-empty">Carregando módulo...</div>}>
           <DraftScope.Provider value={profile.owner?'':profile.id+':'} key={profile.id}>
           {activePage==='Visão geral'?(

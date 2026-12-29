@@ -1,3 +1,4 @@
+import {useTabDraft} from './lib/usePersistentDraft'
 import {useEffect,useState,type FormEvent} from 'react'
 import {ArrowUpRight,Settings,type LucideIcon} from 'lucide-react'
 import {supabase} from './lib/supabase'
@@ -13,9 +14,9 @@ function Choices({items,value,change}:{items:Item[];value:string[];change:(v:str
  </label>)}</div>
 }
 export function Home({items,saved,navigate,onSave}:{items:Item[];saved:string[]|null;navigate:(page:string)=>void;onSave:(v:string[])=>void}){
- const [editing,edit]=useState(false)
+ const [editing,edit]=useTabDraft('Home.editing',false)
  const current=saved??items.slice(0,6).map(x=>x.label)
- const [draft,set]=useState(current)
+ const [draft,set]=useTabDraft('Home.draft',current)
  const [error,notify]=useState('')
  const [busy,wait]=useState(false)
  const chosen=items.filter(i=>current.includes(i.label))
@@ -37,7 +38,7 @@ export function Home({items,saved,navigate,onSave}:{items:Item[];saved:string[]|
 }
 export function Team({items}:{items:Item[]}){
  const [members,list]=useState<Member[]>([])
- const [form,update]=useState(empty)
+ const [form,update]=useTabDraft('Team.form',empty)
  const [password,setPassword]=useState('')
  const [busy,wait]=useState(false)
  const [msg,notify]=useState('')

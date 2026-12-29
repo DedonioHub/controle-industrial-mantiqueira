@@ -1,3 +1,6 @@
+import {useLayoutEffect} from 'react'
+import {readDraftValue,writeDraftValue} from '../lib/usePersistentDraft'
+import {useTabDraft} from '../lib/usePersistentDraft'
 import {PrintReport,Grid,fmt,br} from './PrintReport'
 import {records,reportDb} from './reportData'
 import { useEffect, useState } from 'react'
@@ -12,7 +15,7 @@ type Movement = {
 }
 type Draft = {
   editMaterialId:string; openingStock:string; name:string; unit:MaterialUnit; cost:string; minimum:string; materialId:string; movementType:'entry'|'exit'
-  quantity:string; unitCost:string; movementDate:string; description:string; cpvAccountCode:string
+  quantity:string; unitCost:string; movementDate:string; description:string; cpvAccountCode:string; movementCpv:string
 }
 function today() {
   const date=new Date()
@@ -21,7 +24,7 @@ function today() {
 const number=(value:number,digits=2)=>new Intl.NumberFormat('pt-BR',{minimumFractionDigits:digits,maximumFractionDigits:digits}).format(value)
 const money=(value:number)=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value)
 function readDraft(key:string):Partial<Draft>|null {
-  try { const raw=localStorage.getItem(key);return raw?JSON.parse(raw) as Partial<Draft>:null } catch { return null }
+  try { const raw=readDraftValue(key);return raw?JSON.parse(raw) as Partial<Draft>:null } catch { return null }
 }
 
 export default function MaterialsPage({userId}:{userId:string}) {
@@ -32,23 +35,25 @@ export default function MaterialsPage({userId}:{userId:string}) {
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [message,setMessage]=useState('')
-  const [editingMaterialId,setEditingMaterialId]=useState<string|null>(draftSeed?.editMaterialId||null)
-  const [openingStock,setOpeningStock]=useState(draftSeed?.openingStock||'')
-  const [name,setName]=useState(draftSeed?.name||'')
-  const [unit,setUnit]=useState<MaterialUnit>(draftSeed?.unit||'kg')
-  const [cost,setCost]=useState(draftSeed?.cost||'0')
-  const [minimum,setMinimum]=useState(draftSeed?.minimum||'0')
-  const [materialId,setMaterialId]=useState(draftSeed?.materialId||'')
-  const [movementType,setMovementType]=useState<'entry'|'exit'>(draftSeed?.movementType||'entry')
-  const [quantity,setQuantity]=useState(draftSeed?.quantity||'')
-  const [unitCost,setUnitCost]=useState(draftSeed?.unitCost||'')
-  const [movementDate,setMovementDate]=useState(draftSeed?.movementDate||today())
-  const [description,setDescription]=useState(draftSeed?.description||'')
-  const [cpvAccountCode,setCpvAccountCode]=useState(draftSeed?.cpvAccountCode||'3.01')
-  const [dateFrom,setDateFrom]=useState('')
-  const [dateTo,setDateTo]=useState('')
-  const [appliedFrom,setAppliedFrom]=useState('')
-  const [appliedTo,setAppliedTo]=useState('')
+  const [editingMaterialId,setEditingMaterialId]=useState<string|null>(draftSeed?.editMaterialId??null)
+  const [openingStock,setOpeningStock]=useState(draftSeed?.openingStock??'')
+  const [name,setName]=useState(draftSeed?.name??'')
+  const [unit,setUnit]=useState<MaterialUnit>(draftSeed?.unit??'kg')
+  const [cost,setCost]=useState(draftSeed?.cost??'0')
+  const [minimum,setMinimum]=useState(draftSeed?.minimum??'0')
+  const [materialId,setMaterialId]=useState(draftSeed?.materialId??'')
+  const [movementType,setMovementType]=useState<'entry'|'exit'>(draftSeed?.movementType??'entry')
+  const [quantity,setQuantity]=useState(draftSeed?.quantity??'')
+  const [unitCost,setUnitCost]=useState(draftSeed?.unitCost??'')
+  const [movementDate,setMovementDate]=useState(draftSeed?.movementDate??today())
+  const [description,setDescription]=useState(draftSeed?.description??'')
+  const [cpvAccountCode,setCpvAccountCode]=useState(draftSeed?.cpvAccountCode??'3.01')
+  const [movementCpv,setMovementCpv]=useState(draftSeed?.movementCpv??'')
+  const selectedCpv=movementCpv||items.find(item=>item.id===materialId)?.cpv_account_code||'3.01'
+  const [dateFrom,setDateFrom]=useTabDraft('MaterialsPage.dateFrom','')
+  const [dateTo,setDateTo]=useTabDraft('MaterialsPage.dateTo','')
+  const [appliedFrom,setAppliedFrom]=useTabDraft('MaterialsPage.appliedFrom','')
+  const [appliedTo,setAppliedTo]=useTabDraft('MaterialsPage.appliedTo','')
 
   async function load(from=appliedFrom,to=appliedTo) {
     setLoading(true)
@@ -68,32 +73,17 @@ export default function MaterialsPage({userId}:{userId:string}) {
       const activeMaterials=(materialsResult.data||[]) as Material[]
       setItems(activeMaterials)
       setMovements((movementsResult.data||[]) as Movement[])
-      if(!activeMaterials.some(item=>item.id===materialId))setMaterialId(activeMaterials[0]?.id||'')
-      const selectedMaterial=activeMaterials.find(item=>item.id===materialId)||activeMaterials[0]
-      if(selectedMaterial)setCpvAccountCode(selectedMaterial.cpv_account_code||'3.01')
+      if(!activeMaterials.some(item=>item.id===materialId)){setMaterialId(activeMaterials[0]?.id||'');setMovementCpv('')}
     }
     setLoading(false)
   }
   useEffect(()=>{void load()},[])
 
-  useEffect(()=>{
-    const persist=()=>{
-      try {
-        const draft:Draft={editMaterialId:editingMaterialId||'',openingStock,name,unit,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description,cpvAccountCode}
-        const hasContent=Boolean(editingMaterialId||openingStock||name.trim()||unit!=='kg'||cost!=='0'||minimum!=='0'||quantity||unitCost||description.trim()||movementDate!==today())
-        if(hasContent)localStorage.setItem(draftKey,JSON.stringify(draft))
-        else localStorage.removeItem(draftKey)
-      } catch { /* Browser storage may be disabled. */ }
-    }
-    persist()
-    window.addEventListener('pagehide',persist)
-    document.addEventListener('visibilitychange',persist)
-    return ()=>{
-      persist()
-      window.removeEventListener('pagehide',persist)
-      document.removeEventListener('visibilitychange',persist)
-    }
-  },[draftKey,editingMaterialId,openingStock,name,unit,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description,cpvAccountCode])
+  useLayoutEffect(()=>{
+    const draft:Draft={editMaterialId:editingMaterialId||'',openingStock,name,unit,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description,cpvAccountCode,movementCpv}
+    const hasContent=Boolean(movementCpv||cpvAccountCode!=='3.01'||materialId||movementType!=='entry'||editingMaterialId||openingStock||name.trim()||unit!=='kg'||cost!=='0'||minimum!=='0'||quantity||unitCost||description.trim()||movementDate!==today())
+    writeDraftValue(draftKey,hasContent?draft:undefined)
+  },[draftKey,editingMaterialId,openingStock,name,unit,cost,minimum,materialId,movementType,quantity,unitCost,movementDate,description,cpvAccountCode,movementCpv])
 
   function clearMaterialForm(){
     setEditingMaterialId(null);setOpeningStock('')
@@ -141,7 +131,7 @@ export default function MaterialsPage({userId}:{userId:string}) {
     setSaving(true);setMessage('')
     try {
       const {error:classificationError}=await supabase.from('raw_materials')
-        .update({cpv_account_code:cpvAccountCode}).eq('id',materialId)
+        .update({cpv_account_code:selectedCpv}).eq('id',materialId)
       if(classificationError)throw classificationError
       const {data,error}=await supabase.rpc('register_stock_movement',{
         p_raw_material_id:materialId,p_movement_type:movementType,p_quantity_kg:Number(quantity),
@@ -191,8 +181,8 @@ export default function MaterialsPage({userId}:{userId:string}) {
       <section className="content-card module-card">
         <div className="module-card-title"><div><span className="overline">MOVIMENTAÇÃO</span><h2>Entrada ou saída</h2></div><div className="module-icon blue"><ArrowDownToLine size={19}/></div></div>
         <form className="module-form" onSubmit={saveMovement}>
-          <label>Matéria-prima<select value={materialId} onChange={event=>{setMaterialId(event.target.value);setCpvAccountCode(items.find(item=>item.id===event.target.value)?.cpv_account_code||'3.01')}} required><option value="">Selecione</option>{items.map(item=><option key={item.id} value={item.id}>{item.name} · saldo {number(Number(item.stock_kg))} {item.unit}</option>)}</select></label>
-          <label>Classificação do custo na DRE<select value={cpvAccountCode} onChange={event=>setCpvAccountCode(event.target.value)}><option value="3.01">3.01 · Matéria-prima (grãos, farinhas e proteínas)</option><option value="3.02">3.02 · Núcleos, vitaminas e aditivos</option><option value="3.03">3.03 · Embalagens e rótulos</option><option value="3.04">3.04 · Frete capitalizado no estoque</option><option value="3.05">3.05 · Quebras e perdas de produção</option></select></label>
+          <label>Matéria-prima<select value={materialId} onChange={event=>{setMaterialId(event.target.value);setMovementCpv('')}} required><option value="">Selecione</option>{items.map(item=><option key={item.id} value={item.id}>{item.name} · saldo {number(Number(item.stock_kg))} {item.unit}</option>)}</select></label>
+          <label>Classificação do custo na DRE<select value={selectedCpv} onChange={event=>setMovementCpv(event.target.value)}><option value="3.01">3.01 · Matéria-prima (grãos, farinhas e proteínas)</option><option value="3.02">3.02 · Núcleos, vitaminas e aditivos</option><option value="3.03">3.03 · Embalagens e rótulos</option><option value="3.04">3.04 · Frete capitalizado no estoque</option><option value="3.05">3.05 · Quebras e perdas de produção</option></select></label>
           <div className="module-form-row">
             <label>Tipo<select value={movementType} onChange={event=>setMovementType(event.target.value as 'entry'|'exit')}><option value="entry">Entrada</option><option value="exit">Saída</option></select></label>
             <label>Quantidade ({items.find(item=>item.id===materialId)?.unit||'unidade'})<input type="number" min="0.001" step="0.001" value={quantity} onChange={event=>setQuantity(event.target.value)} required/></label>

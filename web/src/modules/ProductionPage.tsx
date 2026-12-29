@@ -1,3 +1,5 @@
+import {useLayoutEffect} from 'react'
+import {readDraftValue,writeDraftValue} from '../lib/usePersistentDraft'
 import {RangeReport,Grid,fmt as quantity,br} from './PrintReport'
 import {records as fetchRows,reportDb} from './reportData'
 import { useEffect, useMemo, useState } from 'react'
@@ -8,6 +10,7 @@ import type { Json } from '../types/database'
 type Product = { id:string; name:string; brand:string; bag_weight_kg:number; sale_price:number; active?:boolean }
 type Period = { id:number; frequency_hz:string; start_time:string; end_time:string }
 type Draft = {
+  editingId:string|null
   productId:string
   date:string
   bags:string
@@ -26,7 +29,7 @@ const fmt=(v:number,d=2)=>new Intl.NumberFormat('pt-BR',{minimumFractionDigits:d
 function minutesBetween(start:string,end:string){const [sh,sm]=start.split(':').map(Number);const [eh,em]=end.split(':').map(Number);let diff=eh*60+em-(sh*60+sm);if(diff<0)diff+=1440;return diff}
 function readDraft(key:string):Partial<Draft>|null {
   try {
-    const raw=localStorage.getItem(key)
+    const raw=readDraftValue(key)
     if(!raw)return null
     const value=JSON.parse(raw) as Partial<Draft>
     return value && typeof value==='object' ? value : null
@@ -38,17 +41,17 @@ export default function ProductionPage({userId}:{userId:string}) {
   const [draftSeed]=useState(()=>readDraft(draftKey))
   const [products,setProducts]=useState<Product[]>([])
   const [records,setRecords]=useState<RecordRow[]>([])
-  const [productId,setProductId]=useState(draftSeed?.productId||'')
-  const [date,setDate]=useState(draftSeed?.date||today())
-  const [bags,setBags]=useState(draftSeed?.bags||'')
-  const [start,setStart]=useState(draftSeed?.start||'07:30')
-  const [end,setEnd]=useState(draftSeed?.end||'20:00')
-  const [notes,setNotes]=useState(draftSeed?.notes||'')
+  const [productId,setProductId]=useState(draftSeed?.productId??'')
+  const [date,setDate]=useState(draftSeed?.date??today())
+  const [bags,setBags]=useState(draftSeed?.bags??'')
+  const [start,setStart]=useState(draftSeed?.start??'07:30')
+  const [end,setEnd]=useState(draftSeed?.end??'20:00')
+  const [notes,setNotes]=useState(draftSeed?.notes??'')
   const [periods,setPeriods]=useState<Period[]>(draftSeed?.periods?.length ? draftSeed.periods : [{id:1,frequency_hz:'9',start_time:'07:30',end_time:'20:00'}])
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [message,setMessage]=useState('')
-  const [editingId,setEditingId]=useState<string|null>(null)
+  const [editingId,setEditingId]=useState<string|null>(draftSeed?.editingId??null)
   const [draftRestored,setDraftRestored]=useState(Boolean(draftSeed && (draftSeed.productId || draftSeed.bags || draftSeed.notes || (draftSeed.periods?.length||0)>1 || (draftSeed.date && draftSeed.date!==today()) || (draftSeed.start && draftSeed.start!=='07:30') || (draftSeed.end && draftSeed.end!=='20:00'))))
 
   async function load(){
@@ -67,25 +70,11 @@ export default function ProductionPage({userId}:{userId:string}) {
   }
   useEffect(()=>{void load()},[])
 
-  const persistDraft=()=>{
-    try {
-      const hasContent=Boolean(productId || bags.trim() || notes.trim() || date!==today() || start!=='07:30' || end!=='20:00' || periods.length!==1 || periods.some(period=>period.frequency_hz!=='9' || period.start_time!=='07:30' || period.end_time!=='20:00'))
-      if(!hasContent){localStorage.removeItem(draftKey);return}
-      const draft:Draft={productId,date,bags,start,end,notes,periods}
-      localStorage.setItem(draftKey,JSON.stringify(draft))
-    } catch { /* Browser storage may be disabled; the form remains usable. */ }
-  }
-  useEffect(()=>{
-    persistDraft()
-    const saveBeforeLeave=()=>persistDraft()
-    window.addEventListener('pagehide',saveBeforeLeave)
-    document.addEventListener('visibilitychange',saveBeforeLeave)
-    return ()=>{
-      persistDraft()
-      window.removeEventListener('pagehide',saveBeforeLeave)
-      document.removeEventListener('visibilitychange',saveBeforeLeave)
-    }
-  },[draftKey,productId,date,bags,start,end,notes,periods])
+  useLayoutEffect(()=>{
+    const draft:Draft={editingId,productId,date,bags,start,end,notes,periods}
+    const hasContent=Boolean(editingId || productId || bags.trim() || notes.trim() || date!==today() || start!=='07:30' || end!=='20:00' || periods.length!==1 || periods.some(period=>period.frequency_hz!=='9' || period.start_time!=='07:30' || period.end_time!=='20:00'))
+    writeDraftValue(draftKey,hasContent?draft:undefined)
+  },[draftKey,editingId,productId,date,bags,start,end,notes,periods])
 
   const product=products.find(item=>item.id===productId)
   const totalMinutes=minutesBetween(start,end)
@@ -122,7 +111,7 @@ export default function ProductionPage({userId}:{userId:string}) {
         ? await supabase.rpc('update_production',{...payload,p_production_id:editingId})
         : await supabase.rpc('create_production',payload)
       if(error)throw error
-      localStorage.removeItem(draftKey)
+      writeDraftValue(draftKey,undefined)
       setMessage(editingId?'Produção atualizada e estoque recalculado com sucesso.':'Produção registrada com sucesso. O estoque foi baixado automaticamente.')
       setEditingId(null)
       setProductId('')
@@ -167,7 +156,7 @@ export default function ProductionPage({userId}:{userId:string}) {
     setEditingId(null)
     setProductId('');setDate(today());setBags('');setStart('07:30');setEnd('20:00');setNotes('')
     setPeriods([{id:1,frequency_hz:'9',start_time:'07:30',end_time:'20:00'}])
-    localStorage.removeItem(draftKey)
+    writeDraftValue(draftKey,undefined)
   }
 
   async function deleteRecord(record:RecordRow){

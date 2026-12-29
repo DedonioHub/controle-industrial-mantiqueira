@@ -1,3 +1,4 @@
+import {useTabDraft} from '../lib/usePersistentDraft'
 import {PrintReport,period} from './PrintReport'
 import {pages,related} from './reportData'
 import { useEffect, useMemo, useState } from 'react'
@@ -344,9 +345,9 @@ export function SuppliersPage(){
   const [rows,setRows]=useState<Supplier[]>([])
   const [form,setForm]=usePersistentDraft<SupplierForm>('supplier-form',emptySupplier())
   const [editingId,setEditingId]=usePersistentDraft<string|null>('supplier-editing-id',null)
-  const [search,setSearch]=useState('')
-  const [from,setFrom]=useState('');const [to,setTo]=useState('')
-  const [showArchived,setShowArchived]=useState(false)
+  const [search,setSearch]=useTabDraft('SuppliersPage.search','')
+  const [from,setFrom]=useTabDraft('SuppliersPage.from','');const [to,setTo]=useTabDraft('SuppliersPage.to','')
+  const [showArchived,setShowArchived]=useTabDraft('SuppliersPage.showArchived',false)
   const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [message,setMessage]=useState('')
   async function load(){
     setLoading(true)
@@ -427,7 +428,7 @@ export function ChartAccountsPage(){
   const [rows,setRows]=useState<Account[]>([])
   const [form,setForm]=usePersistentDraft<AccountForm>('chart-account-form',emptyAccount())
   const [editingId,setEditingId]=usePersistentDraft<string|null>('chart-account-editing-id',null)
-  const [search,setSearch]=useState('')
+  const [search,setSearch]=useTabDraft('ChartAccountsPage.search','')
   const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [message,setMessage]=useState('')
   async function load(){
     setLoading(true);const {data,error}=await db.from('chart_accounts').select('*').order('code',{ascending:true})
@@ -515,9 +516,9 @@ export function FinancialEntriesPage(){
   const [settlements,setSettlements]=useState<Settlement[]>([])
   const [form,setForm]=usePersistentDraft<EntryForm>('financial-entry-form',emptyEntry())
   const [editingId,setEditingId]=usePersistentDraft<string|null>('financial-entry-editing-id',null)
-  const [search,setSearch]=useState('')
-  const [from,setFrom]=useState('');const [to,setTo]=useState('')
-  const [typeFilter,setTypeFilter]=useState('');const [statusFilter,setStatusFilter]=useState('')
+  const [search,setSearch]=useTabDraft('FinancialEntriesPage.search','')
+  const [from,setFrom]=useTabDraft('FinancialEntriesPage.from','');const [to,setTo]=useTabDraft('FinancialEntriesPage.to','')
+  const [typeFilter,setTypeFilter]=useTabDraft('FinancialEntriesPage.typeFilter','');const [statusFilter,setStatusFilter]=useTabDraft('FinancialEntriesPage.statusFilter','')
   const [showForm,setShowForm]=usePersistentDraft<boolean>('financial-entry-form-open',false)
   const [settlingId,setSettlingId]=usePersistentDraft<string|null>('financial-settlement-entry-id',null)
   const [settlementDate,setSettlementDate]=usePersistentDraft<string>('financial-settlement-date',isoToday())

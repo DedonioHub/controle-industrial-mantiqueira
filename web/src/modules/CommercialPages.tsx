@@ -1,3 +1,4 @@
+import {useTabDraft} from '../lib/usePersistentDraft'
 import {pages} from './reportData'
 import {Printer} from 'lucide-react'
 import {createPortal,flushSync} from 'react-dom'
@@ -61,12 +62,12 @@ function FilterBar({children}:{children:React.ReactNode}) {return <div className
 
 export function ClientsPage() {
   const [clients,setClients]=useState<Client[]>([])
-  const [form,setForm]=useState<ClientForm>(emptyClient())
-  const [editingId,setEditingId]=useState<string|null>(null)
-  const [search,setSearch]=useState('')
-  const [showArchived,setShowArchived]=useState(false)
-  const [fromDate,setFromDate]=useState('')
-  const [toDate,setToDate]=useState('')
+  const [form,setForm]=useTabDraft<ClientForm>('ClientsPage.form',emptyClient())
+  const [editingId,setEditingId]=useTabDraft<string|null>('ClientsPage.editingId',null)
+  const [search,setSearch]=useTabDraft('ClientsPage.search','')
+  const [showArchived,setShowArchived]=useTabDraft('ClientsPage.showArchived',false)
+  const [fromDate,setFromDate]=useTabDraft('ClientsPage.fromDate','')
+  const [toDate,setToDate]=useTabDraft('ClientsPage.toDate','')
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [message,setMessage]=useState('')
@@ -166,12 +167,12 @@ export function ClientsPage() {
 
 export function SellersPage() {
   const [sellers,setSellers]=useState<Seller[]>([])
-  const [form,setForm]=useState<SellerForm>(emptySeller())
-  const [editingId,setEditingId]=useState<string|null>(null)
-  const [search,setSearch]=useState('')
-  const [showArchived,setShowArchived]=useState(false)
-  const [fromDate,setFromDate]=useState('')
-  const [toDate,setToDate]=useState('')
+  const [form,setForm]=useTabDraft<SellerForm>('SellersPage.form',emptySeller())
+  const [editingId,setEditingId]=useTabDraft<string|null>('SellersPage.editingId',null)
+  const [search,setSearch]=useTabDraft('SellersPage.search','')
+  const [showArchived,setShowArchived]=useTabDraft('SellersPage.showArchived',false)
+  const [fromDate,setFromDate]=useTabDraft('SellersPage.fromDate','')
+  const [toDate,setToDate]=useTabDraft('SellersPage.toDate','')
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [message,setMessage]=useState('')
@@ -347,30 +348,30 @@ export function OrdersPage() {
   const [loading,setLoading]=useState(true)
   const [saving,setSaving]=useState(false)
   const [message,setMessage]=useState('')
-  const [view,setView]=useState<'board'|'history'>('board')
-  const [showForm,setShowForm]=useState(false)
-  const [editingId,setEditingId]=useState<string|null>(null)
-  const [search,setSearch]=useState('')
-  const [sellerFilter,setSellerFilter]=useState('')
-  const [fromDate,setFromDate]=useState('')
-  const [toDate,setToDate]=useState('')
-  const [historyFrom,setHistoryFrom]=useState('')
-  const [historyTo,setHistoryTo]=useState(isoToday())
+  const [view,setView]=useTabDraft<'board'|'history'>('OrdersPage.view','board')
+  const [showForm,setShowForm]=useTabDraft('OrdersPage.showForm',false)
+  const [editingId,setEditingId]=useTabDraft<string|null>('OrdersPage.editingId',null)
+  const [search,setSearch]=useTabDraft('OrdersPage.search','')
+  const [sellerFilter,setSellerFilter]=useTabDraft('OrdersPage.sellerFilter','')
+  const [fromDate,setFromDate]=useTabDraft('OrdersPage.fromDate','')
+  const [toDate,setToDate]=useTabDraft('OrdersPage.toDate','')
+  const [historyFrom,setHistoryFrom]=useTabDraft('OrdersPage.historyFrom','')
+  const [historyTo,setHistoryTo]=useTabDraft('OrdersPage.historyTo',isoToday())
   const [draggedId,setDraggedId]=useState<string|null>(null)
 
-  const [clientId,setClientId]=useState('')
-  const [sellerId,setSellerId]=useState('')
-  const [orderDate,setOrderDate]=useState(isoToday())
-  const [expectedDate,setExpectedDate]=useState('')
-  const [paymentMethod,setPaymentMethod]=useState('boleto')
-  const [installments,setInstallments]=useState('1')
-  const [firstDueDate,setFirstDueDate]=useState(isoToday())
-  const [intervalDays,setIntervalDays]=useState('30')
-  const [dueDates,setDueDates]=useState<string[]>([isoToday()])
-  const [paymentDetails,setPaymentDetails]=useState('')
-  const [mix,setMix]=useState<MixDraft[]>([blankMix()])
-  const [notes,setNotes]=useState('')
-  const [items,setItems]=useState<ItemDraft[]>([blankItem()])
+  const [clientId,setClientId]=useTabDraft('OrdersPage.clientId','')
+  const [sellerId,setSellerId]=useTabDraft('OrdersPage.sellerId','')
+  const [orderDate,setOrderDate]=useTabDraft('OrdersPage.orderDate',isoToday())
+  const [expectedDate,setExpectedDate]=useTabDraft('OrdersPage.expectedDate','')
+  const [paymentMethod,setPaymentMethod]=useTabDraft('OrdersPage.paymentMethod','boleto')
+  const [installments,setInstallments]=useTabDraft('OrdersPage.installments','1')
+  const [firstDueDate,setFirstDueDate]=useTabDraft('OrdersPage.firstDueDate',isoToday())
+  const [intervalDays,setIntervalDays]=useTabDraft('OrdersPage.intervalDays','30')
+  const [dueDates,setDueDates]=useTabDraft<string[]>('OrdersPage.dueDates',[isoToday()])
+  const [paymentDetails,setPaymentDetails]=useTabDraft('OrdersPage.paymentDetails','')
+  const [mix,setMix]=useTabDraft<MixDraft[]>('OrdersPage.mix',[blankMix()])
+  const [notes,setNotes]=useTabDraft('OrdersPage.notes','')
+  const [items,setItems]=useTabDraft<ItemDraft[]>('OrdersPage.items',[blankItem()])
 
   async function load() {
     setLoading(true)
@@ -409,8 +410,9 @@ export function OrdersPage() {
     setPaymentMethod('boleto');setInstallments('1');setFirstDueDate(isoToday());setIntervalDays('30');setDueDates([isoToday()]);setPaymentDetails('')
     setMix([blankMix()]);setNotes('');setItems([blankItem()]);setShowForm(false)
   }
-  function startNew() {resetForm();setShowForm(true);window.scrollTo({top:0,behavior:'smooth'})}
+  function startNew() {if(showForm&&!window.confirm('Descartar o rascunho atual e iniciar outro pedido?'))return;resetForm();setShowForm(true);window.scrollTo({top:0,behavior:'smooth'})}
   function editOrder(order:Order) {
+    if(showForm&&!window.confirm('Descartar o rascunho atual para editar este pedido?'))return
     setEditingId(order.id);setClientId(order.client_id);setSellerId(order.seller_id||'')
     setOrderDate(order.order_date);setExpectedDate(order.expected_delivery_date||'')
     setPaymentMethod(order.payment_method);setInstallments(String(order.payment_installments||1))
@@ -561,7 +563,7 @@ export function OrdersPage() {
     </section>
 
     {showForm&&<section className="content-card commercial-card order-form-card">
-      <div className="module-card-title"><div><span className="overline">{editingId?'EDIÇÃO':'NOVO LANÇAMENTO'}</span><h2>{editingId?'Editar pedido':'Cadastrar pedido'}</h2></div><button className="icon-button" type="button" onClick={resetForm} aria-label="Fechar formulário"><X size={17}/></button></div>
+      <div className="module-card-title"><div><span className="overline">{editingId?'EDIÇÃO':'NOVO LANÇAMENTO'}</span><h2>{editingId?'Editar pedido':'Cadastrar pedido'}</h2></div><button className="icon-button" type="button" onClick={()=>{if(window.confirm('Descartar o rascunho deste pedido?'))resetForm()}} aria-label="Fechar formulário" ><X size={17}/></button></div>
       <form className="commercial-form" onSubmit={saveOrder}>
         <div className="commercial-form-grid">
           <label className="span-2">Cliente<select value={clientId} onChange={e=>setClientId(e.target.value)} required><option value="">Selecione o cliente</option>{clients.filter(item=>item.active).map(item=><option key={item.id} value={item.id}>{item.trade_name||item.name}</option>)}</select></label>
